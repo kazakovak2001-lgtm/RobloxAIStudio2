@@ -60,6 +60,16 @@ async function main() {
       try {
         const out = await (inner[method] as (...a: unknown[]) => Promise<unknown>).apply(inner, args);
         entry.ok = true;
+        // Raw model output, kept locally so a rejected attempt can be read.
+        // Contains only the game concept and generated text, never keys.
+        try {
+          const text = typeof out === "string" ? out : String((out as { content?: unknown })?.content ?? "");
+          const dir = path.join(process.env.OUT_DIR ?? "./artifacts/ollama-e2e", "llm-raw");
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(path.join(dir, `${String(entry.n).padStart(2, "0")}.txt`), text);
+        } catch {
+          /* diagnostics only; never affects the run */
+        }
         return out;
       } finally {
         entry.ms = Date.now() - t;
