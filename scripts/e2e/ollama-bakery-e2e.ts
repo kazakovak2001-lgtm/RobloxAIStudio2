@@ -140,6 +140,17 @@ async function main() {
     durationMs: Date.now() - started,
     agents: perAgent,
     ai_mode: anyFallback || calls.length === 0 ? "fallback" : "ai",
+    // Why Lua is (not) AI-authored: the generator stamps its own tier and,
+    // for the deterministic safe repair, the reason every AI attempt failed.
+    luaGeneration: (() => {
+      const node: any = nodes.find((n: any) => n.agent === "lua_generator");
+      const gen = node?.output?.lua_generator;
+      return {
+        generationMode: gen?.generationMode ?? null,
+        repairReason: gen?.repairReason ?? null,
+        usedFallback: node?.output?._usedFallback === true,
+      };
+    })(),
     recordError,
     artifacts: artifacts.map((a: any) => ({ stage: a.stage, id: a.id, version: a.version, hash: a.hash })),
     validation: validation && { passed: validation.passed, blocking: validation.blockingFailures, advisory: validation.advisoryFailures, checks: validation.checks },
