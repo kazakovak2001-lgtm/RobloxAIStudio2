@@ -13,13 +13,25 @@ export class OllamaProvider implements LLMProvider {
   private defaultModel: string;
   private maxRetries: number;
   private defaultTimeout: number;
+  private disableThinking: boolean;
 
   constructor(config?: {
     baseURL?: string;
     model?: string;
     maxRetries?: number;
     timeout?: number;
+    /**
+     * Send `think: false` on every request, not only structured-output ones.
+     * Opt-in (default from OLLAMA_DISABLE_THINKING=true): agents that ask for
+     * JSON in the prompt without a `format` constraint otherwise let a
+     * reasoning model spend the whole `num_predict` budget on hidden thinking
+     * and return an empty response.
+     */
+    disableThinking?: boolean;
   }) {
+    this.disableThinking =
+      config?.disableThinking ??
+      process.env.OLLAMA_DISABLE_THINKING?.trim().toLowerCase() === "true";
     this.baseUrl = config?.baseURL ?? "http://127.0.0.1:11434";
     this.defaultModel = config?.model ?? process.env.OLLAMA_MODEL ?? "llama3";
     this.maxRetries = config?.maxRetries ?? 1;
@@ -89,7 +101,7 @@ export class OllamaProvider implements LLMProvider {
         // Free-form chat is untouched — `think` is omitted, preserving
         // whatever the model's own default is.
         const think: boolean | undefined =
-          format === undefined ? undefined : false;
+          format === undefined && !this.disableThinking ? undefined : false;
 
         const requestBody = {
           model,

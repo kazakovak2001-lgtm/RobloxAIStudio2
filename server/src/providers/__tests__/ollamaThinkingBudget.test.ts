@@ -281,3 +281,35 @@ describe("LuaGeneratorAgent end-to-end with the fix", () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe("OLLAMA_DISABLE_THINKING opt-in", () => {
+  const ok = () =>
+    streamed([
+      JSON.stringify({ response: "{}", done: false }),
+      JSON.stringify({ done: true, done_reason: "stop", eval_count: 1 }),
+    ]);
+
+  it("sends think:false for free-form prompts only when enabled", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => ok());
+
+    await new OllamaProvider({ model: "m" }).generate("p");
+    expect(lastBody(fetchMock)).not.toHaveProperty("think");
+
+    await new OllamaProvider({ model: "m", disableThinking: true }).generate(
+      "p",
+    );
+    expect(lastBody(fetchMock).think).toBe(false);
+  });
+
+  it("reads the default from OLLAMA_DISABLE_THINKING", async () => {
+    vi.stubEnv("OLLAMA_DISABLE_THINKING", "true");
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => ok());
+    await new OllamaProvider({ model: "m" }).generate("p");
+    expect(lastBody(fetchMock).think).toBe(false);
+    vi.unstubAllEnvs();
+  });
+});
