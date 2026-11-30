@@ -20,9 +20,12 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const REPO = process.cwd();
-const src = (p: string) => path.join(REPO, "server/src", p);
+// file:// URL: Windows absolute paths are rejected by the ESM loader.
+const src = (p: string) =>
+  pathToFileURL(path.join(REPO, "server/src", p)).href;
 
 async function main() {
   const { LLMProviderFactory } = await import(src("providers/providerFactory"));
