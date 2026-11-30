@@ -528,6 +528,7 @@ scripts/cutover/rehearse-independent-rollback.sh
 scripts/cutover/verify-composed-release.mjs
 scripts/cutover/verify-promoted-baseline-integrity.mjs
 scripts/cutover/verify-release-baseline-readiness.mjs
+scripts/e2e/ollama-bakery-e2e.ts
 scripts/generate-authorization-matrix.ts
 scripts/generate-remediation-plan.ts
 scripts/git-boundary-guard.js

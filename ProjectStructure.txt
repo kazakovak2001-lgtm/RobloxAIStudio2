@@ -626,6 +626,8 @@
 │   │   ├── verify-composed-release.mjs
 │   │   ├── verify-promoted-baseline-integrity.mjs
 │   │   └── verify-release-baseline-readiness.mjs
+│   ├── e2e
+│   │   └── ollama-bakery-e2e.ts
 │   ├── generate-authorization-matrix.ts
 │   ├── generate-remediation-plan.ts
 │   ├── git-boundary-guard.js
