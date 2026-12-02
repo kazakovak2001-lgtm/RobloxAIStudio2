@@ -1231,3 +1231,12 @@ browser response bodies and protected refresh persistence/rotation.
 **Affected systems**: Frontend `scripts/integration/verify-paired-repositories.mjs`, new `tests/pairedReleaseGate.test.mjs` (9 cases using temporary repositories), Frontend `config/integration/paired-release.json`, Backend `config/cutover/release-baseline.inventory.json`, handover documents in both repositories.  
 **Status**: Local commits only. Nothing is pushed, merged or deployed. The readiness topology group remains NOT RUN, because `origin/feature/plugin-merge` and `origin/standing-pentaceratops` are absent from this clone. Live Ollama E2E remains NOT RUN.  
 **Supersedes for the gate only**: the RELEASE-BASELINE-2 status text that said the strict equality gate could not pass. The pin values in RELEASE-BASELINE-2 are unchanged.
+
+---
+
+## 2026-12-02 — RELEASE-BASELINE-4: Frontend Control Branch Points at the Verified Pair
+
+**Decision**: Frontend `pair/release-control` is fast-forwarded from `85f5370` to `0e1102e`, the Frontend `main` head that carries the release pin `0edb384` and the matching manifest. `frontendRelease.commit` in `config/cutover/release-baseline.inventory.json` moves to `0e1102e99913d80e7a48d1fa493649f844e235db`, so it equals the resolved control head that `release-pair-freshness.yml` checks.  
+**Reason**: Owner decision on 2026-12-02 on the failing check `Exact Runtime Pair Authority` in PR #319. The workflow reads the Frontend control branch. It required the control head to name the pinned runtime `0edb384`.  
+**Affected systems**: Frontend `pair/release-control` (ref move, no new commit), backend `config/cutover/release-baseline.inventory.json`, CI workflow `release-pair-freshness.yml` (unchanged).  
+**Status**: Pushed. Not merged. The earlier entries RELEASE-BASELINE-1 to 3 are unchanged.

@@ -41,7 +41,7 @@
   },
   "frontendRelease": {
     "repository": "kazakovak2001-lgtm/Frontend",
-    "commit": "0edb384eeb225f578f679a4759427a85c801124c"
+    "commit": "0e1102e99913d80e7a48d1fa493649f844e235db"
   },
   "activeRelease": {
     "files": [
