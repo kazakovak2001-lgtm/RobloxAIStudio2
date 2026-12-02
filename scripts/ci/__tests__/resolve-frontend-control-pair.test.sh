@@ -61,7 +61,7 @@ write_manifest() {
   cat > "$frontend_dir/config/integration/paired-release.json" <<JSON
 {
   "frontend": { "runtimeSha": "$frontend_runtime_sha" },
-  "backend": { "runtimeSha": "$backend_runtime_sha" }
+  "backend": { "runtimeSha": "$backend_runtime_sha", "candidateSha": "$backend_runtime_sha" }
 }
 JSON
   git -C "$frontend_dir" add config/integration/paired-release.json

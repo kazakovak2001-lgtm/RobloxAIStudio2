@@ -4,6 +4,30 @@ All significant architectural and product decisions are recorded here.
 
 ---
 
+## 2026-12-02 — PAIR-CONTROL-2: Repin the Runtime Pair to Release `db2b47d2`
+
+**Decision**: Repin `config/cutover/release-baseline.inventory.json`.
+`runtimePair.backend.commit` moves from `669cc1a3` to `db2b47d2` (release head, "persist gameplay
+configuration"), `runtimePair.frontend.runtimeCommit` from `53eddd8b` to `4ed1b237` (Frontend
+`main` with the game creation input windows), `runtimePair.id` follows both, and
+`frontendRelease.commit` moves from `fcb119c8` to `8042c8d92bce6a7ac16d60771cfa3e4019fdcb44`, the Frontend merge
+commit that carries the matching manifest. `scripts/ci/verify-frontend-control-pair.sh` now also
+requires the Frontend manifest's `backend.candidateSha` to equal the backend runtime commit, as
+`release-pair-freshness.yml` already does.
+
+**Reason**: PAIR-CONTROL-1 step 1 ran on 2026-11-18 (Frontend 4ed1b23 pinned backend `1c897674`)
+but steps 2 and 3 did not, so the backend authority still named `669cc1a3` and the Frontend
+control branch still pointed at `fcb119c8`. The same Frontend change also replaced the exact-SHA
+backend checkout with the moving `release/cutover-1e-candidate` tip, so the Frontend paired jobs
+passed only while the tip equalled the pin and fail once the release branch advances.
+
+**Procedure**: unchanged from PAIR-CONTROL-1 (Frontend PR, then move `pair/release-control`,
+then this backend PR).
+
+**Boundary**: Configuration, one CI verification script and documentation; no runtime change.
+
+---
+
 ## 2026-10-21 — CLEANUP-2C: Remove the Unreachable Duplicate Asset Engine
 
 **Decision**: Delete `server/src/assets/` (a second `AssetGenerationEngine`, `AssetRegistry`,
