@@ -3,15 +3,15 @@
   "roadmapId": "CUTOVER-1D",
   "status": "readiness-only",
   "runtimePair": {
-    "id": "MAR-004-669cc1a3-53eddd8b",
+    "id": "MAR-004-db2b47d2-4ed1b237",
     "backend": {
       "repository": "kazakovak2001-lgtm/RobloxAIStudio2",
-      "commit": "669cc1a361241146f22ef3d7ad343aebe29c3034"
+      "commit": "db2b47d26c8470cce47686949026b3f238429bef"
     },
     "frontend": {
       "repository": "kazakovak2001-lgtm/Frontend",
       "controlBranch": "pair/release-control",
-      "runtimeCommit": "53eddd8b52ced75a6cd65328ab7e9eec146fd4a7"
+      "runtimeCommit": "4ed1b2373e5869296e0e280d23e7fc71d3eee3e9"
     }
   },
   "canonicalBranches": {
@@ -25,7 +25,7 @@
   },
   "frontendRelease": {
     "repository": "kazakovak2001-lgtm/Frontend",
-    "commit": "fcb119c8e054a4904c42adf2cf3b18dbab9e0c55"
+    "commit": "8042c8d92bce6a7ac16d60771cfa3e4019fdcb44"
   },
   "activeRelease": {
     "files": [

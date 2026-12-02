@@ -16,6 +16,7 @@
 #   - a missing paired-release.json manifest
 #   - an invalid SHA in that manifest
 #   - either declared runtime SHA disagreeing with what this backend expects
+#   - the declared backend candidateSha disagreeing with the backend runtime SHA
 set -euo pipefail
 
 frontend_dir="${1:?usage: verify-frontend-control-pair.sh <frontend-checkout-dir> <expected-frontend-runtime> <expected-backend-runtime>}"
@@ -35,7 +36,8 @@ manifest="$frontend_dir/config/integration/paired-release.json"
 
 declared_frontend_runtime="$(jq -r '.frontend.runtimeSha' "$manifest")"
 declared_backend_runtime="$(jq -r '.backend.runtimeSha' "$manifest")"
-for sha in "$declared_frontend_runtime" "$declared_backend_runtime"; do
+declared_backend_candidate="$(jq -r '.backend.candidateSha' "$manifest")"
+for sha in "$declared_frontend_runtime" "$declared_backend_runtime" "$declared_backend_candidate"; do
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || {
     echo "RELEASE PAIR DRIFT: invalid SHA in Frontend paired-release manifest: $sha" >&2
     exit 1
@@ -47,6 +49,10 @@ test "$declared_frontend_runtime" = "$expected_frontend_runtime" || {
 }
 test "$declared_backend_runtime" = "$expected_backend_runtime" || {
   echo "RELEASE PAIR DRIFT: Frontend manifest declares a different backend runtime SHA" >&2
+  exit 1
+}
+test "$declared_backend_candidate" = "$expected_backend_runtime" || {
+  echo "RELEASE PAIR DRIFT: Frontend manifest backend candidate does not equal the backend runtime SHA" >&2
   exit 1
 }
 
