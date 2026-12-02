@@ -1211,3 +1211,23 @@ browser response bodies and protected refresh persistence/rotation.
 **Conservative choices** (owner did not decide these; see `audit-phase1/R2_OLLAMA_ONLY_REMEDIATION_PROPOSAL.md` §4): the stub stays as a no-LLM state, not a provider; the cloud provider source files are left in the tree, unreferenced by the factory, and are not deleted; startup refusal applies in production and with `REQUIRE_LLM_PROVIDER=true`.  
 **Affected systems**: Backend provider factory, startup (`server/src/index.ts`), chat route, deploy compose files, `.env.example`.  
 **Status**: Implemented in the working tree, not committed. Verified by backend unit tests only. No Ollama runtime run has been performed.
+
+---
+
+## 2026-12-02 — RELEASE-BASELINE-2: Pin the Release Pair to Backend `27c66fd` and Frontend `0edb384`
+
+**Decision**: The release pair is backend `27c66fdb2f128db86090d8c677e62132a203cc8d` (local commit on top of `ca974b5`, branch `release/cutover-1e-candidate`) and Frontend `0edb384eeb225f578f679a4759427a85c801124c` (local commit on top of `85f5370`, branch `main`). `config/cutover/release-baseline.inventory.json` pins these values. The RELEASE-BASELINE-1 pair (`ca974b5` / `85f5370`) is kept in `runtimePair.previousRuntimePairs`.  
+**Reason**: Owner approval on 2026-12-02 of the local release commits and of the pin update. The commits carry the release changes that the earlier pins did not contain.  
+**Affected systems**: Release baseline inventory (backend), paired-release manifest and status document (Frontend), handover documents in both repositories.  
+**Status**: Local commits only. Nothing is pushed, merged or deployed. The pin update is in the working tree and is not committed, because the owner has not approved that commit. `verify-paired-repositories.mjs` cannot pass until the pinned SHAs and the committed HEADs agree, so this pair is not verified by that gate. The readiness topology group is NOT RUN, because `origin/feature/plugin-merge` and `origin/standing-pentaceratops` are absent from this clone.  
+**Circularity**: Writing the pin into a tracked file creates a new commit with a different SHA. Options are recorded in the Frontend `AGENTSROOM_HANDOVER.md` section 6.
+
+---
+
+## 2026-12-02 — RELEASE-BASELINE-3: Pin Commits and Ancestor Rule for the Release Pair
+
+**Decision**: The release pair stays backend `27c66fdb2f128db86090d8c677e62132a203cc8d` and Frontend `0edb384eeb225f578f679a4759427a85c801124c`, both product commits. The pin update is recorded in a separate administrative commit in each repository, on top of the product commit. `scripts/integration/verify-paired-repositories.mjs` in the Frontend repository now checks that the pinned commit exists, that it is an ancestor of HEAD, that both trees are clean, and that the Backend inventory pins the same pair. It no longer requires HEAD to equal the pin SHA.  
+**Reason**: Owner approval on 2026-12-02 of the pin commits and of the gate rule change. Recording a pin in a tracked file creates a new commit with a new SHA, so strict equality of pin and HEAD could never hold after the pin itself was committed.  
+**Affected systems**: Frontend `scripts/integration/verify-paired-repositories.mjs`, new `tests/pairedReleaseGate.test.mjs` (9 cases using temporary repositories), Frontend `config/integration/paired-release.json`, Backend `config/cutover/release-baseline.inventory.json`, handover documents in both repositories.  
+**Status**: Local commits only. Nothing is pushed, merged or deployed. The readiness topology group remains NOT RUN, because `origin/feature/plugin-merge` and `origin/standing-pentaceratops` are absent from this clone. Live Ollama E2E remains NOT RUN.  
+**Supersedes for the gate only**: the RELEASE-BASELINE-2 status text that said the strict equality gate could not pass. The pin values in RELEASE-BASELINE-2 are unchanged.

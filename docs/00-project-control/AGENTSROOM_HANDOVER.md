@@ -1,16 +1,16 @@
 # AgentsRoom handover: Backend
 
-Status: UNCOMMITTED WORKING TREE. Nothing here is committed, pushed, merged or opened as a PR. Commit and push need explicit owner approval for each repository.
+Status: product commit `27c66fd` and an administrative pin commit on top of it, both local. Nothing is pushed, merged or opened as a PR. Push and PR need explicit owner approval for each repository.
 
 This is the handover for the Backend repository only. The Frontend has its own handover in its repository root (`AGENTSROOM_HANDOVER.md`).
 
 ## 1. Release pair
 
-- Backend: `ca974b53931e71535036924cd2ac1b68a55c31c6` (HEAD of the detached working tree).
-- Frontend: `85f5370489aeac4b3c28e9547b5186de9139a64b`.
-- Recorded in `config/cutover/release-baseline.inventory.json` and in the Frontend `config/integration/paired-release.json` (RELEASE-BASELINE-1, see `DECISION_LOG.md`).
-- The previous pair `db2b47d2` / `4ed1b237` is historical and no longer used.
-- The pin is valid only after both working trees are committed. `verify-paired-repositories.mjs` requires clean checkouts, so it cannot pass before that.
+- Backend: `27c66fdb2f128db86090d8c677e62132a203cc8d` (local commit on `release/cutover-1e-candidate`, on top of `ca974b5`).
+- Frontend: `0edb384eeb225f578f679a4759427a85c801124c` (local commit on `main`, on top of `85f5370`).
+- Recorded in `config/cutover/release-baseline.inventory.json` and in the Frontend `config/integration/paired-release.json` (RELEASE-BASELINE-2, see `DECISION_LOG.md`).
+- Previous pairs are historical and no longer used: RELEASE-BASELINE-1 (`ca974b5` / `85f5370`) and PAIR-CONTROL-2 (`db2b47d2` / `4ed1b237`). They are kept in `runtimePair.previousRuntimePairs`.
+- Both product commits are local only and nothing is pushed. The pin is the product commit `27c66fd`. The administrative commit that records the pin sits on top. `verify-paired-repositories.mjs` (Frontend repository) checks that the pinned commit exists and is an ancestor of HEAD. It does not require HEAD to equal the pin. The Backend inventory must pin the same pair.
 
 ## 2. Architecture rules (binding)
 
@@ -78,7 +78,7 @@ Cancel changed contract: the response reports the real status (`cancelling` or `
 
 ## 7. Verification
 
-Results from this working tree. All pass unless marked otherwise.
+Results from the product commit (verified earlier, code unchanged since). Results marked as carried over are not re-run in the pin commit.
 
 - Full backend test suite: 257 files and 2343 tests pass, 2 files and 4 tests skipped. Run after the removal of `ai/context` and `ai/memory`.
 - Targeted after the `/health` change: `providerFactory.test.ts`, 34 of 34 pass.
@@ -99,10 +99,10 @@ Results from this working tree. All pass unless marked otherwise.
 
 ## 9. Safe order for closing
 
-1. Owner approves commit of the Backend working tree and of the Frontend working tree, separately.
+1. Owner reviews the administrative pin commit on top of `27c66fd`.
 2. Stage only the reviewed paths. Do not stage unrelated files.
 3. Run `node scripts/cleanup/generate-tracked-inventories.mjs` and check that `git ls-files` matches the inventories.
-4. Run `verify-paired-repositories.mjs` with `INTEGRATION_FRONTEND_SHA` and `INTEGRATION_BACKEND_SHA` set to the committed SHAs. Both checkouts must be clean.
+4. Run `verify-paired-repositories.mjs` from the Frontend checkout. Both checkouts must be clean. It checks the pins as ancestors, not as HEAD equality.
 5. Commit each repository separately, with explicit approval. Push and PR need their own approval.
 
 ## 10. Rules for agents taking over

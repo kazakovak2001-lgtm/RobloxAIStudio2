@@ -3,15 +3,31 @@
   "roadmapId": "CUTOVER-1D",
   "status": "readiness-only",
   "runtimePair": {
-    "id": "MAR-004-ca974b5-85f5370",
+    "id": "MAR-004-27c66fd-0edb384",
+    "previousRuntimePairs": [
+      {
+        "id": "MAR-004-ca974b5-85f5370",
+        "backendCommit": "ca974b53931e71535036924cd2ac1b68a55c31c6",
+        "frontendCommit": "85f5370489aeac4b3c28e9547b5186de9139a64b",
+        "recordedIn": "RELEASE-BASELINE-1",
+        "note": "Historical. Replaced by RELEASE-BASELINE-2 after the local release commits 27c66fd and 0edb384."
+      },
+      {
+        "id": "PAIR-CONTROL-2",
+        "backendCommit": "db2b47d26c8470cce47686949026b3f238429bef",
+        "frontendCommit": "4ed1b2373e5869296e0e280d23e7fc71d3eee3e9",
+        "recordedIn": "PAIR-CONTROL-2",
+        "note": "Historical. Replaced by RELEASE-BASELINE-1."
+      }
+    ],
     "backend": {
       "repository": "kazakovak2001-lgtm/RobloxAIStudio2",
-      "commit": "ca974b53931e71535036924cd2ac1b68a55c31c6"
+      "commit": "27c66fdb2f128db86090d8c677e62132a203cc8d"
     },
     "frontend": {
       "repository": "kazakovak2001-lgtm/Frontend",
       "controlBranch": "pair/release-control",
-      "runtimeCommit": "85f5370489aeac4b3c28e9547b5186de9139a64b"
+      "runtimeCommit": "0edb384eeb225f578f679a4759427a85c801124c"
     }
   },
   "canonicalBranches": {
@@ -25,7 +41,7 @@
   },
   "frontendRelease": {
     "repository": "kazakovak2001-lgtm/Frontend",
-    "commit": "85f5370489aeac4b3c28e9547b5186de9139a64b"
+    "commit": "0edb384eeb225f578f679a4759427a85c801124c"
   },
   "activeRelease": {
     "files": [
