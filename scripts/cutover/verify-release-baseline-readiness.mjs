@@ -41,7 +41,10 @@ process.on("uncaughtException", (error) => {
 });
 
 const inventory = JSON.parse(readFileSync(inventoryPath, "utf8"));
-assert.equal(inventory.schemaVersion, 1, "Unsupported inventory schema");
+assert.ok(
+  [1, 2].includes(inventory.schemaVersion),
+  "Unsupported inventory schema",
+);
 assert.equal(inventory.roadmapId, "CUTOVER-1D");
 
 const git = (...args) =>
@@ -169,20 +172,25 @@ for (const missingPath of inventory.rollbackInventory.knownMissing ?? []) {
 const packageJson = JSON.parse(
   readFileSync(path.join(root, "package.json"), "utf8"),
 );
-for (const [name, expectedCommand] of Object.entries(
+// Schema 2: the legacy root Vite stack is retired. Its scripts must not be
+// restored to the commands recorded in the inventory.
+for (const [name, legacyCommand] of Object.entries(
   inventory.legacyDevelopment.packageScripts,
 )) {
-  assert.equal(
+  assert.notEqual(
     packageJson.scripts?.[name],
-    expectedCommand,
-    `Legacy development script ${name} changed without inventory update`,
+    legacyCommand,
+    `Retired legacy development script was restored: ${name}`,
   );
 }
 for (const packageName of inventory.legacyDevelopment.packages) {
+  // Schema 2: the legacy root frontend packages are retired and must stay absent.
   assert.ok(
-    packageJson.dependencies?.[packageName] ??
-      packageJson.devDependencies?.[packageName],
-    `Legacy frontend package is not classified: ${packageName}`,
+    !(
+      packageJson.dependencies?.[packageName] ??
+      packageJson.devDependencies?.[packageName]
+    ),
+    `Retired legacy frontend package was restored: ${packageName}`,
   );
 }
 

@@ -219,14 +219,16 @@ describe("B2: the configured deadline is still enforced", () => {
 });
 
 describe("B2: other providers are unchanged", () => {
-  it("does not apply OLLAMA_TIMEOUT_MS to a hosted provider", () => {
+  it("does not apply OLLAMA_TIMEOUT_MS to a cloud provider, which is never constructed", () => {
+    // Ollama-only: a hosted key cannot select a provider, so the timeout has
+    // no hosted target and no hosted provider is built with it.
     process.env.OPENAI_API_KEY = "test-key";
     process.env.OLLAMA_TIMEOUT_MS = "900000";
 
     const result = LLMProviderFactory.create();
 
-    expect(result.mode).toBe("openai");
-    expect(configuredTimeout(result.provider)).not.toBe(900000);
+    expect(result.mode).toBe("none");
+    expect(result.provider).toBeNull();
   });
 
   it("still reports no provider when nothing is configured", () => {

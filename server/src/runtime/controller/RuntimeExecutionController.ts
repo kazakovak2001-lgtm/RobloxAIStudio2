@@ -20,6 +20,7 @@ import {
   type ExecutionFailureReport,
 } from "../errors/RuntimeErrorBoundary";
 import { PipelineTelemetry } from "../telemetry/PipelineTelemetry";
+import { runDeterministicService } from "../../planning/execution/deterministicServices";
 
 export type ExecutionPhase =
   | "INIT"
@@ -141,7 +142,11 @@ export class RuntimeExecutionController {
             this.agentRegistry.executeAgent(agentType, input),
           );
         },
-        { projectId, stopOnFailure },
+        {
+          projectId,
+          stopOnFailure,
+          serviceExecutor: runDeterministicService,
+        },
       );
 
       phaseTimings["EXECUTING"] = Date.now() - execStart;

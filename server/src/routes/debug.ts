@@ -25,13 +25,14 @@ import {
 import { TraceStore } from "../core/observability/TraceStore";
 import { ExecutionGraphBuilder } from "../core/observability/ExecutionGraphBuilder";
 import { ExecutionReplayEngine } from "../core/observability/ExecutionReplayEngine";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 function requireDebugOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }

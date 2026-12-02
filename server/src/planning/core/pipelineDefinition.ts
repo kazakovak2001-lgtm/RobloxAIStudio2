@@ -17,13 +17,33 @@ import { getAgentDefinition } from "../../agents/contract/agentContract";
 
 /** A single agent step in a pipeline definition. */
 export interface PipelineNodeDefinition {
-  /** Registered agent type that executes this node. */
+  /**
+   * `agent` (default) runs a registered agent. `service` runs a deterministic
+   * function from {@link DETERMINISTIC_SERVICE_IDS}; `agent` then holds the
+   * service id. Stage 3A: deterministic stages are DAG nodes without an agent.
+   */
+  readonly kind?: "agent" | "service";
+  /** Registered agent type, or deterministic service id, that runs this node. */
   readonly agent: string;
   /** Coarse task category, used for tracing and evaluation. */
   readonly type: string;
   /** Agents whose output this node consumes. */
   readonly deps: readonly string[];
 }
+
+/**
+ * Deterministic service nodes the generation pipeline may contain.
+ *
+ * Each id must have a runner in `pipeline/v2/deterministicServices.ts`. A
+ * service id is not an agent and has no agent contract definition.
+ */
+export const DETERMINISTIC_SERVICE_IDS: readonly string[] = [
+  "world_model",
+  "game_dna",
+  "security_review",
+  "validation",
+  "export",
+];
 
 /** A named, versioned pipeline shape. */
 export interface PipelineDefinition {
@@ -78,7 +98,7 @@ export interface PipelinePlanIssue {
  */
 export const GAME_GENERATION_PIPELINE: PipelineDefinition = {
   id: "game-generation",
-  version: 1,
+  version: 2,
   nodes: [
     { agent: "requirements", type: "analysis", deps: [] },
     { agent: "planner", type: "planning", deps: ["requirements"] },
@@ -95,6 +115,39 @@ export const GAME_GENERATION_PIPELINE: PipelineDefinition = {
       agent: "orchestrator",
       type: "synthesis",
       deps: ["lua_generator", "ui_generator", "asset_planner"],
+    },
+    // Stage 3A-3. Deterministic stages, no agent. REQUEST is not a node: the
+    // request is the plan input itself.
+    {
+      kind: "service",
+      agent: "world_model",
+      type: "derivation",
+      deps: ["game_designer", "roblox_architect", "lua_generator"],
+    },
+    {
+      kind: "service",
+      agent: "game_dna",
+      type: "derivation",
+      deps: ["world_model"],
+    },
+    {
+      kind: "service",
+      agent: "security_review",
+      type: "review",
+      deps: ["lua_generator"],
+    },
+    {
+      kind: "service",
+      agent: "validation",
+      type: "review",
+      deps: ["lua_generator", "world_model"],
+    },
+    // Honest passthrough: EXPORT has no real behaviour yet. Its output says so.
+    {
+      kind: "service",
+      agent: "export",
+      type: "export",
+      deps: ["orchestrator", "validation", "security_review", "game_dna"],
     },
   ],
 };
@@ -135,6 +188,16 @@ export function validatePipelineDefinition(
   // to match a registry key is not a contract: without a definition nothing
   // states what the node produces or whether it may fall back.
   for (const node of definition.nodes) {
+    if (node.kind === "service") {
+      if (!DETERMINISTIC_SERVICE_IDS.includes(node.agent)) {
+        issues.push({
+          code: "undefined-agent",
+          agent: node.agent,
+          message: `Service "${node.agent}" has no deterministic runner`,
+        });
+      }
+      continue;
+    }
     const agent = getAgentDefinition(node.agent);
     if (!agent) {
       issues.push({

@@ -15,12 +15,14 @@ import {
   ProjectGenerationStartCoordinator,
 } from "../platform/projects/ProjectLifecycleCoordinator";
 import { DurableStorageError } from "../platform/storage/StorageProvider";
+import { LLMProviderUnavailableError } from "../projects/services/game-generation.service";
 import type {
   CreateBlueprintInput,
   GameBlueprint,
 } from "../projects/types/blueprint";
 import type { SaaSProject } from "../platform/projects/SaaSProjectRepository";
 import { hasContent } from "../types/projectDesignInputs";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 type StudioConnectionStatus =
   "connected" | "disconnected" | "syncing" | "error";
@@ -267,7 +269,7 @@ export function createGameGenerationRouter(
     req: Parameters<typeof access.requireAuthenticatedUser>[0],
     res: Parameters<typeof access.requireAuthenticatedUser>[1],
   ): Promise<boolean> => {
-    if (process.env.NODE_ENV !== "production") return true;
+    if (isDevelopmentRuntime()) return true;
     const userId = await access.requireAuthenticatedUser(req, res);
     if (!userId) return false;
     if (!generationOperatorUserIds.has(userId)) {
@@ -571,6 +573,16 @@ export function createGameGenerationRouter(
         status: "generation_started",
       });
     } catch (error) {
+      // Ollama-only. No provider means the generation cannot run; report it as
+      // unavailable with its own code, not as a server fault or a success.
+      if (error instanceof LLMProviderUnavailableError) {
+        res.status(503).json({
+          success: false,
+          error: error.message,
+          code: "llm_provider_unavailable",
+        });
+        return;
+      }
       // AUDIT-DUP-GENERATION-001. A project that already has a running
       // generation is a conflict, not a server fault. Answering 500 here would
       // read as "try again", which is exactly how a retry produced the second

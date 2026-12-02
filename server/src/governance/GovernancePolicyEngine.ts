@@ -1,4 +1,4 @@
-import type { ImpactAnalysis } from "../assembly/AssemblyImpactAnalyzer";
+import type { ImpactAnalysis } from "./AssemblyImpactAnalyzer";
 import type { PolicyRule } from "./PolicyRegistry";
 import { PolicyRegistry, getDefaultPolicyRegistry } from "./PolicyRegistry";
 

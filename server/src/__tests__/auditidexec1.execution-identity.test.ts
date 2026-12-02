@@ -57,6 +57,10 @@ function buildService(repository: IBlueprintRepository) {
     new StreamingUpdateHandler(new PipelineEventEmitter()),
     new AgentRegistry(),
     new ArtifactStore(),
+    undefined,
+    undefined,
+    undefined,
+    { provider: "ollama", model: "fixture-model" },
   );
 }
 

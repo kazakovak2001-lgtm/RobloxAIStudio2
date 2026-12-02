@@ -3,6 +3,11 @@ import {
   type PromptTemplateRegistry,
 } from "../../ai/promptTemplates";
 import { createDefaultPromptEngine, type PromptEngine } from "../../ai/prompts";
+import {
+  currentExecutionSignal,
+  isCancellationError,
+  withRunSignal,
+} from "../../core/runtime/executionSignal";
 
 export interface AgentConfig {
   name: string;
@@ -28,6 +33,8 @@ export interface AgentResult<T = AgentOutput> {
   attempts: number;
   duration: number;
   timestamp: Date;
+  /** Stage 3A-4C. True when the call was cancelled, not failed. */
+  cancelled?: true;
   /**
    * True when no LLM was available to this agent, so its output is
    * deterministic fallback content rather than model output. Callers must
@@ -53,6 +60,11 @@ export interface LLMOptions {
    * `systemPromptFor`.
    */
   system?: string;
+  /**
+   * Cancellation for the provider request. Set by the deadline wrapper, which
+   * aborts it when the step's deadline fires. Mirrors `LLMOptions.signal`.
+   */
+  signal?: AbortSignal;
 }
 
 /** The provider surface an agent uses. `requestBudgetMs` is optional. */
@@ -114,16 +126,28 @@ function withCallDeadline(
         );
       }
       const deadline = budget + AGENT_CALL_DEADLINE_MARGIN_MS;
+      // AUDIT-07 / fix-04. The step is freed at the deadline AND the provider
+      // is told to cancel its request, so no orphaned generation keeps running.
+      const controller = new AbortController();
+      const callerSignal = options?.signal;
+      const onCallerAbort = (): void => controller.abort();
+      callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
       let timer: ReturnType<typeof setTimeout> | undefined;
       const expired = new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new AgentCallDeadlineError(agent, deadline, budget)),
-          deadline,
-        );
+        timer = setTimeout(() => {
+          // Reject first, so the step sees the deadline error rather than the
+          // abort error the provider raises once its request is cancelled.
+          reject(new AgentCallDeadlineError(agent, deadline, budget));
+          controller.abort();
+        }, deadline);
       });
-      return Promise.race([llm.generate(prompt, options), expired]).finally(
-        () => clearTimeout(timer),
-      );
+      return Promise.race([
+        llm.generate(prompt, { ...options, signal: controller.signal }),
+        expired,
+      ]).finally(() => {
+        clearTimeout(timer);
+        callerSignal?.removeEventListener("abort", onCallerAbort);
+      });
     },
   };
 }
@@ -324,6 +348,20 @@ export abstract class BaseAgent {
         lastError = error instanceof Error ? error : new Error(String(error));
         // AGENT-TIMEOUT-1. The provider already spent its own retries.
         if (lastError instanceof AgentCallDeadlineError) break;
+        // Stage 3A-4C. A cancelled run is not retried and not delayed.
+        if (
+          isCancellationError(lastError) ||
+          currentExecutionSignal()?.aborted
+        ) {
+          return {
+            success: false,
+            error: "Cancelled",
+            cancelled: true,
+            attempts,
+            duration: Date.now() - startTime,
+            timestamp: new Date(),
+          };
+        }
         if (attempts < this.maxRetries) {
           await this.delay(1000 * attempts);
         }
@@ -375,7 +413,7 @@ export abstract class BaseAgent {
     const { LLMOutputParser } = await import("../../ai/outputParser");
 
     // ── Attempt 1 ──────────────────────────────────────────────────────────
-    const raw1 = await this.llm.generate(prompt, options);
+    const raw1 = await this.llm.generate(prompt, withRunSignal(options));
     const parsed1 = LLMOutputParser.parseWithProvenance(
       raw1,
       required,
@@ -402,10 +440,10 @@ export abstract class BaseAgent {
       raw1,
       required,
     );
-    const raw2 = await this.llm.generate(retryPrompt, {
-      ...options,
-      temperature: 0.1,
-    });
+    const raw2 = await this.llm.generate(
+      retryPrompt,
+      withRunSignal({ ...options, temperature: 0.1 }),
+    );
     const parsed2 = LLMOutputParser.parseWithProvenance(
       raw2,
       required,

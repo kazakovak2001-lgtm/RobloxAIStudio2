@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "generatedAt": "2026-12-02T19:27:34.444Z",
+  "registryPath": "config/durability/compatibility-write-inventory.json",
+  "counts": {
+    "discoveredCalls": 0,
+    "discoveredGroups": 0,
+    "registeredGroups": 0,
+    "requestLevelDebt": 0,
+    "internalLifecycleDebt": 0,
+    "bootstrapCompatibility": 0,
+    "multiRecordDeferred": 0
+  },
+  "discoveredUses": [],
+  "discoveredGroups": [],
+  "registeredEntries": [],
+  "errors": [],
+  "warnings": []
+}

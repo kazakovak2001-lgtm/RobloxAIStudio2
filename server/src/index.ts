@@ -39,6 +39,8 @@ import { AgentRegistry } from "./agents/core/AgentRegistry";
 import {
   LLMProviderFactory,
   describeAiMode,
+  findCloudConfiguration,
+  shouldRefuseStartupWithCloudConfiguration,
   shouldRefuseStartupWithoutProvider,
 } from "./providers/providerFactory";
 import { ExecutionTracer } from "./core/observability/ExecutionTracer";
@@ -187,8 +189,11 @@ app.use((req, res, next) => {
       projectRepository.get(projectId) !== null &&
       !projectRepository.verifyOwnership(projectId, userId),
   );
+  // FIX-03. A foreign project answers exactly like an unknown one (404, same
+  // body as requireOwned's denyAsAbsent), so a caller cannot probe which
+  // project ids exist. Matches SEC-PROJECT-ACCESS-DISCLOSURE-001 in routes/projects.ts.
   if (denied) {
-    res.status(403).json({ success: false, error: "Project access denied" });
+    res.status(404).json({ success: false, error: "Project not found" });
     return;
   }
   next();
@@ -210,6 +215,20 @@ const blueprintCache = new BlueprintCache();
 const blueprintRepo = new InMemoryBlueprintRepository();
 
 const pipelineIntegrator = null; // Deprecated: PlanExecutor is now the canonical runtime
+
+// Ollama is the only permitted LLM provider (owner decision, 2026-12-02).
+// Cloud credentials are never used for selection. In production, or with
+// REQUIRE_LLM_PROVIDER=true, their presence stops startup; elsewhere they are
+// ignored with a warning.
+const cloudFindings = findCloudConfiguration(process.env);
+if (cloudFindings.length > 0) {
+  const message = `[LLM] Cloud LLM configuration is not permitted (Ollama-only): ${cloudFindings.join(", ")}.`;
+  if (shouldRefuseStartupWithCloudConfiguration(cloudFindings, process.env)) {
+    console.error(`${message} Refusing to start. Remove these variables.`);
+    process.exit(1);
+  }
+  console.warn(`${message} They are ignored.`);
+}
 
 // Resolve LLM provider from environment variables.
 //
@@ -235,7 +254,7 @@ if (!llmResult.provider) {
     process.exit(1);
   }
   console.warn(
-    "[LLM] Continuing without an LLM. Generated content will come from deterministic fallbacks and is recorded as such — it is not an AI generation.",
+    "[LLM] No LLM provider is configured. AI generation is refused until Ollama is configured (OLLAMA_URL, or OLLAMA_LOCAL=true). No deterministic or cloud fallback is used.",
   );
 }
 
@@ -381,6 +400,7 @@ app.use("/api/chat", createChatPersistenceRouter(access));
 
 // Platform API (users, versions, registry)
 import { createPlatformRouter } from "./routes/platform";
+import { closeNetworkServers } from "./common/runtime/networkShutdown";
 app.use(
   "/api/platform",
   createPlatformRouter({ storage: storageProvider, access }),
@@ -540,13 +560,20 @@ async function bootstrap(): Promise<void> {
 
 let shuttingDown = false;
 
+/** Upper bound for closing open HTTP and WebSocket connections on shutdown. */
+const SHUTDOWN_NETWORK_TIMEOUT_MS = 10_000;
+
 async function shutdown(signal: "SIGTERM" | "SIGINT"): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`\n📴 ${signal} received, shutting down gracefully...`);
   executionCoordinator.shutdown();
-  await new Promise<void>((resolve) => {
-    httpServer.close(() => resolve());
+  // Stage 1F: Socket.IO and the HTTP listener close together, with a bounded
+  // wait. A bare httpServer.close() never resolves while a WebSocket is open.
+  await closeNetworkServers({
+    socketServer: io,
+    httpServer,
+    timeoutMs: SHUTDOWN_NETWORK_TIMEOUT_MS,
   });
 
   // AUDIT-GRACEFUL-SHUTDOWN-001. The canonical generation queue is process

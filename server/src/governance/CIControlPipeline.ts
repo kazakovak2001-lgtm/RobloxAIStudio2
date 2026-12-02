@@ -1,14 +1,14 @@
-import type { ImpactAnalysis } from "../assembly/AssemblyImpactAnalyzer";
-import type { AssemblyDiff } from "../assembly/AssemblyDiffEngine";
-import type { ChangeGraph } from "../assembly/AssemblyChangeGraph";
+import type { ImpactAnalysis } from "./AssemblyImpactAnalyzer";
+import type { AssemblyDiff } from "./AssemblyDiffEngine";
+import type { ChangeGraph } from "./AssemblyChangeGraph";
 import {
   GovernancePolicyEngine,
   type GovernanceDecision,
 } from "./GovernancePolicyEngine";
-import { AssemblyDiffEngine } from "../assembly/AssemblyDiffEngine";
-import { AssemblyChangeGraphBuilder } from "../assembly/AssemblyChangeGraph";
-import { AssemblyImpactAnalyzer } from "../assembly/AssemblyImpactAnalyzer";
-import type { ProjectAssembly } from "../assembly/AssemblyTypes";
+import { AssemblyDiffEngine } from "./AssemblyDiffEngine";
+import { AssemblyChangeGraphBuilder } from "./AssemblyChangeGraph";
+import { AssemblyImpactAnalyzer } from "./AssemblyImpactAnalyzer";
+import type { ProjectAssembly } from "./AssemblyTypes";
 import type { PipelineEventEmitter } from "../socket/streaming";
 import type { PipelineEvent } from "../execution/pipelineTypes";
 

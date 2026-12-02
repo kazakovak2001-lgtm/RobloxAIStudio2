@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { PipelineEngine } from "../PipelineEngine";
-import { PipelineExecutor } from "../PipelineExecutor";
 import { PipelineEventEmitterV2 } from "../PipelineEvents";
 import {
   STAGE_ORDER,

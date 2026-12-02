@@ -39,6 +39,15 @@ export class InMemoryPipelineStore implements PipelineStore {
   async markInterrupted(): Promise<number> {
     let count = 0;
     for (const state of this.pipelines.values()) {
+      // A run that was already cancelling was cancelled by its owner; the
+      // restart completes that cancel rather than recording a failure.
+      if (state.status === "cancelling") {
+        state.status = "cancelled";
+        state.finishedAt = Date.now();
+        state.currentStage = null;
+        count++;
+        continue;
+      }
       if (state.status === "running") {
         state.status = "failed";
         state.finishedAt = Date.now();

@@ -59,6 +59,10 @@ async function buildService() {
     new StreamingUpdateHandler(new PipelineEventEmitter()),
     new AgentRegistry(),
     new ArtifactStore(),
+    undefined,
+    undefined,
+    undefined,
+    { provider: "ollama", model: "fixture-model" },
   );
   const blueprintA = await service.createBlueprint(
     OWNER_A,

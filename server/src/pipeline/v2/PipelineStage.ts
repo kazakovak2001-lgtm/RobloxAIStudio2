@@ -26,6 +26,7 @@ export type PipelineStatus =
   | "failed"
   | "recovering"
   | "paused"
+  | "cancelling"
   | "cancelled";
 export type StageStatus =
   "pending" | "running" | "completed" | "failed" | "skipped";

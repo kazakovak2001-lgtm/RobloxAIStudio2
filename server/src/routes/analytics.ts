@@ -23,13 +23,14 @@ import {
   type Response,
 } from "express";
 import { FeedbackLoopPipeline } from "../core/analytics/FeedbackLoopPipeline";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 function requireAnalyticsOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }

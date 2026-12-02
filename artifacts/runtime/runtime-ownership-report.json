@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "status": "PASS",
-  "generatedAt": "2026-08-19T11:40:10.910Z",
+  "generatedAt": "2026-12-02T19:27:30.631Z",
   "registryPath": "config/runtime/runtime-ownership.json",
   "counts": {
-    "entries": 34,
+    "entries": 30,
     "canonical": 8,
-    "boundedAdapters": 15,
-    "preview": 9,
+    "boundedAdapters": 17,
+    "preview": 3,
     "deprecated": 2,
     "removed": 0,
-    "discoveredEntrypoints": 34,
-    "productionFilesScanned": 584,
-    "registeredImports": 83,
-    "acknowledgedPreviewImports": 16
+    "discoveredEntrypoints": 30,
+    "productionFilesScanned": 516,
+    "registeredImports": 79,
+    "acknowledgedPreviewImports": 5
   },
   "canonicalByCapability": {
     "execution-engine": "planning-plan-executor",
@@ -29,8 +29,6 @@
     "server/src/execution/aiPipelineIntegrator.ts",
     "server/src/execution/executionQueue.ts",
     "server/src/generation/GenerationPipeline.ts",
-    "server/src/integration/EndToEndValidator.ts",
-    "server/src/integration/PlatformIntegrationManager.ts",
     "server/src/lifecycle/core/GameLifecycleController.ts",
     "server/src/lifecycle/live/LiveUpdateEngine.ts",
     "server/src/memory/MemoryRegistry.ts",
@@ -40,12 +38,10 @@
     "server/src/orchestrator/AutonomousOrchestrator.ts",
     "server/src/orchestrator/AutonomousPhaseRegistry.ts",
     "server/src/pipeline/v2/PipelineEngine.ts",
-    "server/src/pipeline/v2/PipelineExecutor.ts",
     "server/src/planning/execution/PlanExecutor.ts",
+    "server/src/planning/execution/RunRegistry.ts",
     "server/src/platform/queue/GenerationQueue.ts",
     "server/src/projects/services/game-generation.service.ts",
-    "server/src/providers/ai/ProviderFactory.ts",
-    "server/src/providers/ai/ProviderRegistry.ts",
     "server/src/providers/providerFactory.ts",
     "server/src/repair/RepairEngine.ts",
     "server/src/repair/RepairExecutor.ts",
@@ -175,34 +171,6 @@
       "kind": "import"
     },
     {
-      "importer": "server/src/integration/EndToEndValidator.ts",
-      "targetId": "platform-integration-manager",
-      "targetPath": "server/src/integration/PlatformIntegrationManager.ts",
-      "importPath": "./PlatformIntegrationManager",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/integration/PlatformIntegrationManager.ts",
-      "targetId": "providers-ai-provider-factory",
-      "targetPath": "server/src/providers/ai/ProviderFactory.ts",
-      "importPath": "../providers/ai/ProviderFactory",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/integration/PlatformIntegrationManager.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "../providers/ai/ProviderRegistry",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/integration/PlatformIntegrationManager.ts",
-      "targetId": "knowledge-memory-manager",
-      "targetPath": "server/src/memory/knowledge/MemoryManager.ts",
-      "importPath": "../memory/knowledge/MemoryManager",
-      "kind": "import"
-    },
-    {
       "importer": "server/src/jobs/JobManager.ts",
       "targetId": "runtime-execution-controller",
       "targetPath": "server/src/runtime/controller/RuntimeExecutionController.ts",
@@ -288,9 +256,30 @@
     },
     {
       "importer": "server/src/pipeline/v2/PipelineEngine.ts",
-      "targetId": "pipeline-v2-executor",
-      "targetPath": "server/src/pipeline/v2/PipelineExecutor.ts",
-      "importPath": "./PipelineExecutor",
+      "targetId": "planning-plan-executor",
+      "targetPath": "server/src/planning/execution/PlanExecutor.ts",
+      "importPath": "../../planning/execution/PlanExecutor",
+      "kind": "import"
+    },
+    {
+      "importer": "server/src/pipeline/v2/PipelineEngine.ts",
+      "targetId": "planning-run-registry",
+      "targetPath": "server/src/planning/execution/RunRegistry.ts",
+      "importPath": "../../planning/execution/RunRegistry",
+      "kind": "import"
+    },
+    {
+      "importer": "server/src/pipeline/v2/conceptRunner.ts",
+      "targetId": "planning-plan-executor",
+      "targetPath": "server/src/planning/execution/PlanExecutor.ts",
+      "importPath": "../../planning/execution/PlanExecutor",
+      "kind": "import"
+    },
+    {
+      "importer": "server/src/pipeline/v2/conceptRunner.ts",
+      "targetId": "planning-run-registry",
+      "targetPath": "server/src/planning/execution/RunRegistry.ts",
+      "importPath": "../../planning/execution/RunRegistry",
       "kind": "import"
     },
     {
@@ -298,13 +287,6 @@
       "targetId": "pipeline-v2-engine",
       "targetPath": "server/src/pipeline/v2/PipelineEngine.ts",
       "importPath": "./PipelineEngine",
-      "kind": "re-export"
-    },
-    {
-      "importer": "server/src/pipeline/v2/index.ts",
-      "targetId": "pipeline-v2-executor",
-      "targetPath": "server/src/pipeline/v2/PipelineExecutor.ts",
-      "importPath": "./PipelineExecutor",
       "kind": "re-export"
     },
     {
@@ -340,27 +322,6 @@
       "targetId": "planning-plan-executor",
       "targetPath": "server/src/planning/execution/PlanExecutor.ts",
       "importPath": "../../planning/execution/PlanExecutor",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/providers/ai/ProviderFactory.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "./ProviderRegistry",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/providers/ai/ProviderHealthService.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "./ProviderRegistry",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/providers/ai/RetryPolicy.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "./ProviderRegistry",
       "kind": "import"
     },
     {
@@ -438,6 +399,13 @@
       "targetId": "pipeline-v2-engine",
       "targetPath": "server/src/pipeline/v2/PipelineEngine.ts",
       "importPath": "../pipeline/v2/PipelineEngine",
+      "kind": "import"
+    },
+    {
+      "importer": "server/src/routes/game-generation.ts",
+      "targetId": "projects-game-generation-service",
+      "targetPath": "server/src/projects/services/game-generation.service.ts",
+      "importPath": "../projects/services/game-generation.service",
       "kind": "import"
     },
     {
@@ -646,34 +614,6 @@
   ],
   "acknowledgedPreviewImports": [
     {
-      "importer": "server/src/integration/EndToEndValidator.ts",
-      "targetId": "platform-integration-manager",
-      "targetPath": "server/src/integration/PlatformIntegrationManager.ts",
-      "importPath": "./PlatformIntegrationManager",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/integration/PlatformIntegrationManager.ts",
-      "targetId": "providers-ai-provider-factory",
-      "targetPath": "server/src/providers/ai/ProviderFactory.ts",
-      "importPath": "../providers/ai/ProviderFactory",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/integration/PlatformIntegrationManager.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "../providers/ai/ProviderRegistry",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/integration/PlatformIntegrationManager.ts",
-      "targetId": "knowledge-memory-manager",
-      "targetPath": "server/src/memory/knowledge/MemoryManager.ts",
-      "importPath": "../memory/knowledge/MemoryManager",
-      "kind": "import"
-    },
-    {
       "importer": "server/src/memory/knowledge/ContextResolver.ts",
       "targetId": "knowledge-memory-manager",
       "targetPath": "server/src/memory/knowledge/MemoryManager.ts",
@@ -702,65 +642,15 @@
       "kind": "re-export"
     },
     {
-      "importer": "server/src/pipeline/v2/PipelineEngine.ts",
-      "targetId": "pipeline-v2-executor",
-      "targetPath": "server/src/pipeline/v2/PipelineExecutor.ts",
-      "importPath": "./PipelineExecutor",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/pipeline/v2/index.ts",
-      "targetId": "pipeline-v2-engine",
-      "targetPath": "server/src/pipeline/v2/PipelineEngine.ts",
-      "importPath": "./PipelineEngine",
-      "kind": "re-export"
-    },
-    {
-      "importer": "server/src/pipeline/v2/index.ts",
-      "targetId": "pipeline-v2-executor",
-      "targetPath": "server/src/pipeline/v2/PipelineExecutor.ts",
-      "importPath": "./PipelineExecutor",
-      "kind": "re-export"
-    },
-    {
       "importer": "server/src/platform/queue/index.ts",
       "targetId": "platform-generation-queue",
       "targetPath": "server/src/platform/queue/GenerationQueue.ts",
       "importPath": "./GenerationQueue",
       "kind": "re-export"
-    },
-    {
-      "importer": "server/src/providers/ai/ProviderFactory.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "./ProviderRegistry",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/providers/ai/ProviderHealthService.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "./ProviderRegistry",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/providers/ai/RetryPolicy.ts",
-      "targetId": "providers-ai-provider-registry",
-      "targetPath": "server/src/providers/ai/ProviderRegistry.ts",
-      "importPath": "./ProviderRegistry",
-      "kind": "import"
-    },
-    {
-      "importer": "server/src/routes/concept.ts",
-      "targetId": "pipeline-v2-engine",
-      "targetPath": "server/src/pipeline/v2/PipelineEngine.ts",
-      "importPath": "../pipeline/v2/PipelineEngine",
-      "kind": "import"
     }
   ],
   "errors": [],
   "warnings": [
-    "Runtime entry providers-ai-provider-registry has no replacement path recorded.",
     "Runtime entry knowledge-memory-manager has no replacement path recorded.",
     "Runtime entry platform-generation-queue has no replacement path recorded."
   ]

@@ -24,13 +24,14 @@ import {
 import { ExecutionCoordinator } from "../distributed/execution/ExecutionCoordinator";
 import type { ConcealingProjectAccess } from "./projects";
 import { createResourceAuthorizer } from "./resourceAuthorization";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 function requireDistributedOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }

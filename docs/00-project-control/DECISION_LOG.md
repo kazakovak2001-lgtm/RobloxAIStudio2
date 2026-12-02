@@ -4,6 +4,25 @@ All significant architectural and product decisions are recorded here.
 
 ---
 
+## 2026-12-02 — RELEASE-BASELINE-1: Pin the Release Pair to Backend `ca974b5` and Frontend `85f5370`
+
+**Decision**: The release pair for the AgentsRoom handover is backend `ca974b53931e71535036924cd2ac1b68a55c31c6` and Frontend `85f5370489aeac4b3c28e9547b5186de9139a64b`. The previous pair (backend `db2b47d2`, Frontend `4ed1b237`) is replaced in `config/cutover/release-baseline.inventory.json` and in the Frontend `config/integration/paired-release.json`.  
+**Reason**: Owner decision on 2026-12-02. The working trees are the current state of both repositories.  
+**Affected systems**: Release baseline inventory (backend), paired-release manifest (Frontend), `FRONTEND_BACKEND_INTEGRATION_STATUS.md` (Frontend).  
+**Status**: The pin is recorded in the working trees, not committed. `verify-paired-repositories.mjs` requires clean checkouts, so it cannot pass until both repositories are committed. The release-baseline readiness script (`scripts/cutover/verify-release-baseline-readiness.mjs`) fails on schema version 2 and on the CUTOVER-1D branch topology. That failure predates this entry and is not fixed here.
+
+---
+
+## 2026-12-02 — HEALTH-LLM-1: `/health` Reports an LLM Status, Not `stub`
+
+**Decision**: `describeAiMode` adds `llmStatus` with the values `connected` (a provider was constructed from configuration; nothing is probed, so no LLM is called), `not_configured` (nothing was requested or configured) and `unavailable` (a provider was requested but refused or could not be constructed). The `llm` field keeps the provider name when a provider resolved. Otherwise it carries the same value as `llmStatus`. The former value `"stub"` is removed.  
+**Reason**: Owner decision on 2026-12-02. `stub` named a stub that does not run.  
+**Compatibility**: `llm` keeps its shape. Its value changes from `"stub"` to `not_configured` or `unavailable`. The Frontend does not read the `llm` field.  
+**Affected systems**: `server/src/providers/providerFactory.ts`, `GET /health` in `server/src/index.ts`, providerFactory unit tests.  
+**Status**: Implemented in the working tree, not committed. Verified by backend unit tests only.
+
+---
+
 ## 2026-12-02 — PAIR-CONTROL-2: Repin the Runtime Pair to Release `db2b47d2`
 
 **Decision**: Repin `config/cutover/release-baseline.inventory.json`.
@@ -1182,3 +1201,13 @@ browser response bodies and protected refresh persistence/rotation.
 **Reason**: Development phase — allows running without external database. PostgreSQL implemented as F-11 for production use.  
 **Affected systems**: Backend data layer, storage provider selection.  
 **Status**: ✅ Complete (F-11 implemented PostgreSQL with InMemory fallback)
+
+---
+
+## 2026-12-02 — Ollama as the Only Permitted LLM Provider (AD-02)
+
+**Decision**: Ollama is the only LLM provider. `LLMProviderFactory` never selects or constructs a cloud provider (OpenAI, Anthropic, Gemini, OpenRouter, Groq), and cloud API keys do not affect selection. An explicit `DEFAULT_PROVIDER` naming a cloud provider is refused as unsatisfied. Production or `REQUIRE_LLM_PROVIDER=true` refuses to start when cloud credentials or a cloud `DEFAULT_PROVIDER` are present; other environments ignore them with a warning. The release and backend compose files no longer forward cloud credentials. The chat route returns 503 with an explicit error when no provider is configured, instead of a canned reply.  
+**Reason**: Owner decision (AD-02, `requirements/DECISION_REGISTER.md`). Customer content must never reach a cloud LLM provider, and a cloud key in the environment must not change behaviour silently.  
+**Conservative choices** (owner did not decide these; see `audit-phase1/R2_OLLAMA_ONLY_REMEDIATION_PROPOSAL.md` §4): the stub stays as a no-LLM state, not a provider; the cloud provider source files are left in the tree, unreferenced by the factory, and are not deleted; startup refusal applies in production and with `REQUIRE_LLM_PROVIDER=true`.  
+**Affected systems**: Backend provider factory, startup (`server/src/index.ts`), chat route, deploy compose files, `.env.example`.  
+**Status**: Implemented in the working tree, not committed. Verified by backend unit tests only. No Ollama runtime run has been performed.

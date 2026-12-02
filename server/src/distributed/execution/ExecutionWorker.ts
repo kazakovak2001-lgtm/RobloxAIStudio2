@@ -19,6 +19,7 @@ import {
   type ExecutionContextConfig,
 } from "./ExecutionContext";
 import { ExecutionJobQueue, type ExecutionJob } from "./ExecutionJobQueue";
+import { runDeterministicService } from "../../planning/execution/deterministicServices";
 
 export type WorkerState = "idle" | "processing" | "stopped" | "draining";
 
@@ -213,7 +214,11 @@ export class ExecutionWorker {
         }
         return this.agentRegistry.executeAgent(agentType, input);
       },
-      { projectId: plan.goal.projectId, stopOnFailure: false },
+      {
+        projectId: plan.goal.projectId,
+        stopOnFailure: false,
+        serviceExecutor: runDeterministicService,
+      },
     );
 
     return Promise.race([executionPromise, timeoutPromise]);

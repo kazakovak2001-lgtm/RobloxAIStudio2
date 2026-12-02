@@ -30,6 +30,16 @@ class DeferredProjectSetStorage extends InMemoryStorageProvider {
     await this.acknowledged;
     await super.setDurable(collection, id, data);
   }
+
+  // SaaSProjectRepository.createDurable writes through applyDurableBatch so it
+  // can refuse an id collision (requireAbsent). Gate that path as well.
+  override async applyDurableBatch(
+    mutations: Parameters<InMemoryStorageProvider["applyDurableBatch"]>[0],
+  ) {
+    this.calls += 1;
+    await this.acknowledged;
+    return super.applyDurableBatch(mutations);
+  }
 }
 
 class RejectingProjectSetStorage extends InMemoryStorageProvider {
@@ -38,6 +48,15 @@ class RejectingProjectSetStorage extends InMemoryStorageProvider {
     _id: string,
     _data: T,
   ): Promise<void> {
+    throw new DurableStorageError(
+      "Injected project duplication rejection",
+      "set",
+    );
+  }
+
+  override async applyDurableBatch(
+    _mutations: Parameters<InMemoryStorageProvider["applyDurableBatch"]>[0],
+  ): Promise<never> {
     throw new DurableStorageError(
       "Injected project duplication rejection",
       "set",

@@ -37,6 +37,7 @@ import { EconomySimulationEngine } from "../../economy/simulation/EconomySimulat
 import { GameArtifactBuilder } from "../../artifacts/GameArtifactBuilder";
 import { RobloxProjectCompiler } from "../../export/RobloxProjectCompiler";
 import type { ProjectAccessControl } from "../../routes/projects";
+import { runDeterministicService } from "../../planning/execution/deterministicServices";
 
 export function createV1Router(
   agentRegistry: AgentRegistry,
@@ -110,7 +111,11 @@ export function createV1Router(
         plan.planId,
         plan.graph,
         (agent, input) => agentRegistry.executeAgent(agent, input),
-        { projectId, stopOnFailure: false },
+        {
+          projectId,
+          stopOnFailure: false,
+          serviceExecutor: runDeterministicService,
+        },
       );
 
       const blueprintEngine = new GameBlueprintEngine();
@@ -326,6 +331,7 @@ export function createV1Router(
           projectId: plan.goal.projectId,
           stopOnFailure: options?.stopOnFailure ?? true,
           maxRetries: options?.maxRetries ?? 1,
+          serviceExecutor: runDeterministicService,
         },
       );
 

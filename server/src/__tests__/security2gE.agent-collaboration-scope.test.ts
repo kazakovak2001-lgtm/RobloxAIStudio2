@@ -37,7 +37,7 @@ describe("SECURITY-2G-E agent collaboration authorization scope", () => {
   });
 
   it("keeps development compatibility while failing closed in production", () => {
-    expect(source).toContain('process.env.NODE_ENV !== "production"');
+    expect(source).toContain("isDevelopmentRuntime()");
     expect(source).toContain("Collaboration operator access required");
     expect(source).toContain("operatorIds.has(userId)");
   });
