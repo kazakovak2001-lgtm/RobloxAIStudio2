@@ -116,13 +116,6 @@ export function instanceFromSchema(schema, depth = 0) {
   }
 }
 
-/** Strip everything that could forge or split a log line, and bound the length. */
-function safeLogValue(value) {
-  return String(value)
-    .replace(/[^A-Za-z0-9._:/-]/g, "_")
-    .slice(0, 64);
-}
-
 export function buildReply(body) {
   const format = body?.format;
   if (format && typeof format === "object") {
@@ -187,11 +180,10 @@ export function createDouble() {
         const body = await readJson(req);
         const reply = buildReply(body);
         const model = typeof body.model === "string" ? body.model : MODEL;
-        console.log(
-          `[ollama-test-double] generate model=${safeLogValue(model)} structured=${
-            body.format !== undefined
-          } chars=${reply.length}`,
-        );
+        // Nothing derived from the request is logged: request text cannot forge
+        // or split a log line if it never reaches the log. The counters below
+        // are server-side numbers; per-run detail is served from /__stats.
+        console.log(`[ollama-test-double] generate request #${stats.generate}`);
         res.writeHead(200, { "Content-Type": "application/x-ndjson" });
         const third = Math.max(1, Math.ceil(reply.length / 3));
         for (let i = 0; i < reply.length; i += third) {
