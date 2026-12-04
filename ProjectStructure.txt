@@ -41,10 +41,12 @@
 │   ├── copilot-instructions.md
 │   └── workflows
 │       ├── ci.yml
+│       ├── codeql.yml
 │       ├── release-pair-freshness.yml
 │       ├── security-consolidated-gate.yml
 │       ├── security-image-sbom.yml
 │       ├── security-sast-credential-scan.yml
+│       ├── stale.yml
 │       └── studio-plugin-package.yml
 ├── .gitignore
 ├── .husky
@@ -810,6 +812,10 @@
 │   │   │   ├── support
 │   │   │   │   ├── robloxStub.lua
 │   │   │   │   └── studioPluginHarness.ts
+│   │   │   ├── terminal.factory.test.ts
+│   │   │   ├── terminal.sessions.test.ts
+│   │   │   ├── terminal.socket.test.ts
+│   │   │   ├── terminal.transcript.test.ts
 │   │   │   ├── testevidence1.auth-event-loop.test.ts
 │   │   │   ├── world1a.cross-artifact-validation.test.ts
 │   │   │   ├── world1b.receipt-verification.test.ts
@@ -1175,14 +1181,16 @@
 │   │   │   ├── lua
 │   │   │   │   ├── __tests__
 │   │   │   │   │   ├── LuaGenerator.genFidelity1.test.ts
-│   │   │   │   │   └── LuaGenerator.genFidelity2.test.ts
+│   │   │   │   │   ├── LuaGenerator.genFidelity2.test.ts
+│   │   │   │   │   └── LuaGenerator.genFidelity3.test.ts
 │   │   │   │   ├── index.ts
 │   │   │   │   ├── LuaArtifactBuilder.ts
 │   │   │   │   ├── LuaCodeValidator.ts
 │   │   │   │   ├── LuaGenerationEngine.ts
 │   │   │   │   ├── LuaGenerationTypes.ts
 │   │   │   │   ├── LuaGenerator.ts
-│   │   │   │   └── LuaTemplateRegistry.ts
+│   │   │   │   ├── LuaTemplateRegistry.ts
+│   │   │   │   └── WorldScenePlanner.ts
 │   │   │   └── validation
 │   │   │       ├── __tests__
 │   │   │       │   └── GameValidationEngine.gates.test.ts
@@ -1625,6 +1633,16 @@
 │   │   │           ├── ProjectSyncManager.ts
 │   │   │           ├── SyncTypes.ts
 │   │   │           └── SyncValidator.ts
+│   │   ├── terminal
+│   │   │   ├── index.ts
+│   │   │   ├── lydellPtyFactory.ts
+│   │   │   ├── PtySessionManager.ts
+│   │   │   ├── ptyTypes.ts
+│   │   │   ├── terminalConfig.ts
+│   │   │   ├── terminalSocket.ts
+│   │   │   ├── transcriptParser.ts
+│   │   │   ├── transcriptTailer.ts
+│   │   │   └── workspacePath.ts
 │   │   ├── types
 │   │   │   ├── ai.ts
 │   │   │   ├── blueprint.ts
