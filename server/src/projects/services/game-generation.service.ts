@@ -31,6 +31,7 @@ import type { DurableMutation } from "../../platform/storage/StorageProvider";
 import { evaluateRequirementCoverage } from "../../validation/requirementTraceability";
 import { GenerationOutcomeCoordinator } from "../../platform/projects/ProjectLifecycleCoordinator";
 import { LEGACY_WORLD_RUNTIME_MODE } from "../../types/worldRuntimeMode";
+import { runDeterministicService } from "../../planning/execution/deterministicServices";
 
 /**
  * Public-safe description of the AI provider backing this service. Carries
@@ -41,6 +42,21 @@ export interface GenerationProviderInfo {
   provider: string | null;
   /** Model name, when a provider resolved. */
   model?: string;
+}
+
+/**
+ * Generation refused because no LLM provider resolved. Ollama is the only
+ * permitted provider (owner decision, 2026-12-02), so a missing Ollama must
+ * end the request with this error. It never completes with deterministic
+ * fallback content.
+ */
+export class LLMProviderUnavailableError extends Error {
+  constructor() {
+    super(
+      "AI provider unavailable: Ollama is not configured. Set OLLAMA_URL, or OLLAMA_LOCAL=true for a localhost Ollama, to generate.",
+    );
+    this.name = "LLMProviderUnavailableError";
+  }
 }
 
 /** Refusal from the blueprint proposal review path. */
@@ -308,6 +324,12 @@ export class GameGenerationService {
      */
     versionMutations: DurableMutation[];
   }> {
+    // Ollama-only: without a resolved provider there is no generation. Refuse
+    // before any durable state is prepared or written.
+    if (this.providerInfo.provider === null) {
+      throw new LLMProviderUnavailableError();
+    }
+
     const blueprint =
       (await this.repository.getBlueprint(blueprintIdOrProjectId)) ??
       (await this.repository.getBlueprintByProjectId(blueprintIdOrProjectId));
@@ -464,7 +486,11 @@ export class GameGenerationService {
                   blueprint: enrichedBlueprint,
                   gameDesignSeed,
                 }),
-              { projectId: enrichedBlueprint.project_id, stopOnFailure: false },
+              {
+                projectId: enrichedBlueprint.project_id,
+                stopOnFailure: false,
+                serviceExecutor: runDeterministicService,
+              },
             );
 
             // Only nodes that actually produced content. `getAllNodes()`

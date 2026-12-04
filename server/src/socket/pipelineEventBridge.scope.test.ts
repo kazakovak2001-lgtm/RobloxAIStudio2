@@ -37,8 +37,10 @@ function harness(recordProjectId: string) {
     events,
     { updateDurable: async () => null },
     {
-      getByPipeline: (pipelineId) =>
-        pipelineId === record.pipelineId ? record : null,
+      getByPipeline: (projectId, pipelineId) =>
+        projectId === record.projectId && pipelineId === record.pipelineId
+          ? record
+          : null,
       record: async (entry) => {
         written.push(entry);
       },

@@ -33,6 +33,13 @@ export interface LLMOptions {
    * content — it must be static, server-authored text.
    */
   system?: string;
+  /**
+   * Caller cancellation. A provider that honours it aborts the in-flight
+   * request (headers and body) as soon as the signal fires, and rejects with
+   * `LLMAbortedError`. Providers that do not honour it ignore it, exactly as
+   * before. Additive: omitting it keeps every existing call unchanged.
+   */
+  signal?: AbortSignal;
 }
 
 export interface LLMResponse {

@@ -16,9 +16,6 @@
 - [ ] `PORT` is set (default: 5000)
 - [ ] `FRONTEND_URL` is set to the production frontend URL
 - [ ] AI provider keys are configured as needed:
-  - [ ] `OPENAI_API_KEY` (if using OpenAI)
-  - [ ] `ANTHROPIC_API_KEY` (if using Anthropic)
-  - [ ] `GEMINI_API_KEY` (if using Gemini)
 
 ### Database
 

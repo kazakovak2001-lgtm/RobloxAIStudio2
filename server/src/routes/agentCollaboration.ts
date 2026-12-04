@@ -10,13 +10,14 @@ import {
 } from "express";
 import { AgentCoordinator } from "../agents/collaboration";
 import type { ProjectAccessControl } from "./projects";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 function requireCollaborationOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }

@@ -293,7 +293,12 @@ export function createConceptRouter(
         });
         return;
       }
-      res.json({ success: true, data: { status: "cancelled" } });
+      // "cancelling" until the run ends; then the state reads "cancelled".
+      const current = pipelineEngine.getState(req.params.pipelineId);
+      res.json({
+        success: true,
+        data: { status: current?.status ?? "cancelled" },
+      });
     } catch (error) {
       handlePipelineMutationError(error, res);
     }

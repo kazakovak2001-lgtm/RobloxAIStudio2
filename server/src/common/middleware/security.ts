@@ -14,6 +14,7 @@ import {
   InMemoryStorageProvider,
   type StorageProvider,
 } from "../../platform/storage/StorageProvider";
+import { isDevelopmentRuntime } from "../runtime/runtimeEnvironment";
 
 let apiKeyStore: ApiKeyStore | null = null;
 
@@ -124,7 +125,7 @@ export function getAllowedFrontendOrigins(): string[] {
 }
 
 export function isFrontendOriginAllowed(origin: string): boolean {
-  if (process.env.NODE_ENV !== "production") return true;
+  if (isDevelopmentRuntime()) return true;
   return getAllowedFrontendOrigins().includes(origin);
 }
 
@@ -134,7 +135,7 @@ export function corsMiddleware(
   next: NextFunction,
 ): void {
   const origin = req.headers.origin;
-  const isDev = process.env.NODE_ENV !== "production";
+  const isDev = isDevelopmentRuntime();
 
   // In development, preserve the permissive local workflow. Production uses
   // the same FRONTEND_URL policy as Socket.IO.
@@ -183,7 +184,7 @@ export async function authMiddleware(
 
   // Development remains permissive, but a valid key must still be attached so
   // project-scoped Studio routes can authorize the API-key principal.
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     const apiKeyPrincipal = apiKey
       ? await getApiKeyStore().resolvePrincipal(apiKey)
       : null;

@@ -11,7 +11,7 @@
  * cases from it, which is the contract every project-scoped operation owes:
  *
  *   own resource      → not refused
- *   foreign resource  → 403, or 404 where the route conceals existence
+ *   foreign resource  → 404 (indistinguishable from absent)
  *   unknown resource  → 404
  *
  * This pass covers the `body-blueprint-project` family. Those routes take the
@@ -196,9 +196,9 @@ describe("SEC-AUTHZ-1 body-blueprint-project family", () => {
       const h = await harness();
 
       const foreign = await h.send(entry, h.foreignProject.id, OWNER_TOKEN);
-      // 403 when the route states the denial, 404 where it conceals existence.
-      // Anything else means the caller reached another tenant's resource.
-      expect([403, 404]).toContain(foreign.status);
+      // Owner decision (2026-12-02): a foreign project answers 404, the same
+      // as an absent one, so the response does not reveal that it exists.
+      expect(foreign.status).toBe(404);
     },
   );
 

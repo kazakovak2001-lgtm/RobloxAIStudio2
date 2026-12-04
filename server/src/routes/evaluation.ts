@@ -16,13 +16,14 @@ import { EvaluationAggregator } from "../evaluation/analytics/EvaluationAggregat
 import { EvaluationSuite } from "../evaluation/regression/EvaluationSuite";
 import { getAllDatasets } from "../evaluation/datasets/PromptDataset";
 import { AgentRegistry } from "../agents/core/AgentRegistry";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 function requireEvaluationOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }

@@ -12,6 +12,10 @@ import {
   CodebaseKnowledge,
   type SearchResult,
 } from "../../knowledge/CodebaseKnowledge";
+import {
+  currentExecutionSignal,
+  isCancellationError,
+} from "../../core/runtime/executionSignal";
 
 export class DuplicationDetectionAgent extends BaseAgent {
   public readonly name = "DuplicationDetector";
@@ -158,9 +162,15 @@ export class DuplicationDetectionAgent extends BaseAgent {
       const raw = await this.llm.generate(prompt, {
         temperature: 0.2,
         maxTokens: 200,
+        signal: currentExecutionSignal(),
       });
       return raw.trim();
-    } catch {
+    } catch (error) {
+      // Stage 3A-4C. A cancelled call must not return a canned analysis as if
+      // it had succeeded. It propagates to the agent, which records a cancel.
+      if (isCancellationError(error) || currentExecutionSignal()?.aborted) {
+        throw error;
+      }
       return "LLM analysis failed. Manual review recommended.";
     }
   }

@@ -17,6 +17,7 @@ import { AgentRegistry } from "../agents/core/AgentRegistry";
 import type { ProjectAccessControl } from "./projects";
 import { requireApiKeyCapability } from "../common/middleware/security";
 import { requireProjectAccessForBlueprint } from "./resourceAuthorization";
+import { runDeterministicService } from "../planning/execution/deterministicServices";
 
 export function createGenerationV2Router(
   agentRegistry: AgentRegistry,
@@ -53,7 +54,11 @@ export function createGenerationV2Router(
         plan.planId,
         plan.graph,
         (agent, input) => agentRegistry.executeAgent(agent, input),
-        { projectId, stopOnFailure: false },
+        {
+          projectId,
+          stopOnFailure: false,
+          serviceExecutor: runDeterministicService,
+        },
       );
 
       // 2. Blueprint

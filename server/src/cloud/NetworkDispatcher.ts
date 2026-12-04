@@ -7,7 +7,7 @@
  */
 
 import type { CompilerJob } from "../distributed/JobQueueManager";
-import type { JobResult } from "../distributed/CompilerWorkerNode";
+import type { JobResult } from "../distributed/JobResult";
 import {
   CloudNodeRegistry,
   getCloudNodeRegistry,

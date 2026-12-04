@@ -115,7 +115,10 @@
 ├── architecture.layer-debt.json
 ├── architecture.manifest.json
 ├── artifacts
+│   ├── durability
+│   │   └── compatibility-write-report.json
 │   └── runtime
+│       ├── memory-ownership-report.json
 │       └── runtime-ownership-report.json
 ├── CLAUDE.md
 ├── commitlint.config.js
@@ -151,6 +154,7 @@
 │   ├── 00-project-control
 │   │   ├── AGENT-CONTRACT-1_SCOPE.md
 │   │   ├── AGENT-SAFETY-1_SCOPE.md
+│   │   ├── AGENTSROOM_HANDOVER.md
 │   │   ├── ARTIFACT-CONTRACT-2_SCOPE.md
 │   │   ├── ASSET-FABRIC-1_SCOPE.md
 │   │   ├── CORE-1A_DURABLE_PROJECTS.md
@@ -616,6 +620,7 @@
 │   ├── ci
 │   │   ├── __tests__
 │   │   │   └── resolve-frontend-control-pair.test.sh
+│   │   ├── ollama-test-double.mjs
 │   │   ├── resolve-frontend-control-head.sh
 │   │   └── verify-frontend-control-pair.sh
 │   ├── cleanup
@@ -661,8 +666,6 @@
 │   ├── validate-security-consolidated-gate.ts
 │   └── validate.ts
 ├── server
-│   ├── prisma
-│   │   └── schema.prisma
 │   ├── src
 │   │   ├── __tests__
 │   │   │   ├── agentcontract1.definitions.test.ts
@@ -687,6 +690,8 @@
 │   │   │   ├── blueprint2.intent-sync.test.ts
 │   │   │   ├── bugConditionExploration.test.ts
 │   │   │   ├── build1.production-bundle.test.ts
+│   │   │   ├── ci.ollama-test-double.test.ts
+│   │   │   ├── conceptRoute.lifecycle.test.ts
 │   │   │   ├── core1b.persistence.test.ts
 │   │   │   ├── core1b.postgres.integration.test.ts
 │   │   │   ├── cutover1c.origin-policy.test.ts
@@ -701,6 +706,7 @@
 │   │   │   ├── firstplayable1.spatialDesign.test.ts
 │   │   │   ├── firstplayable1.spatialLuaContract.test.ts
 │   │   │   ├── firstplayable1.spatialWiring.test.ts
+│   │   │   ├── fix03.foreign-project-404.test.ts
 │   │   │   ├── generation-provenance.test.ts
 │   │   │   ├── genrecovery1.restart-reconciliation.test.ts
 │   │   │   ├── gensingleflight1.active-claim.test.ts
@@ -733,6 +739,7 @@
 │   │   │   ├── marbatch1.concept-session-ownership.test.ts
 │   │   │   ├── novelty1.gameDna.test.ts
 │   │   │   ├── novelty2.verdict.test.ts
+│   │   │   ├── ollamaOnly.generation-refusal.test.ts
 │   │   │   ├── performance.test.ts
 │   │   │   ├── persistence.test.ts
 │   │   │   ├── pipeline1a.plan-definition.test.ts
@@ -809,6 +816,8 @@
 │   │   │   ├── securityreviewa2.hardening.test.ts
 │   │   │   ├── serialization1.prompt-values.test.ts
 │   │   │   ├── simtruth1.evidence.test.ts
+│   │   │   ├── stage1c.fail-closed-dev-gate.test.ts
+│   │   │   ├── stage1f.network-shutdown.test.ts
 │   │   │   ├── studio.acceptance-runner.test.ts
 │   │   │   ├── studio.backend-dualstack-bind.test.ts
 │   │   │   ├── studio.desktop-mcp.test.ts
@@ -842,6 +851,7 @@
 │   │   │   │   ├── __tests__
 │   │   │   │   │   ├── agentCallDeadline.test.ts
 │   │   │   │   │   └── promptTrustBoundary.test.ts
+│   │   │   │   ├── agentCancellation.test.ts
 │   │   │   │   ├── AgentRegistry.ts
 │   │   │   │   └── BaseAgent.ts
 │   │   │   └── implementations
@@ -872,14 +882,6 @@
 │   │   │   │   ├── AgentMetadata.ts
 │   │   │   │   ├── AgentRegistry.ts
 │   │   │   │   └── index.ts
-│   │   │   ├── context
-│   │   │   │   ├── __tests__
-│   │   │   │   │   └── ContextManager.test.ts
-│   │   │   │   ├── ContextManager.ts
-│   │   │   │   ├── ContextSerializer.ts
-│   │   │   │   ├── ContextTypes.ts
-│   │   │   │   ├── ContextValidator.ts
-│   │   │   │   └── index.ts
 │   │   │   ├── gameArchitect
 │   │   │   │   ├── AgentPromptGenerator.ts
 │   │   │   │   ├── ArchitecturePlanner.ts
@@ -889,13 +891,6 @@
 │   │   │   │   ├── GameIdeaAnalyzer.ts
 │   │   │   │   ├── index.ts
 │   │   │   │   └── PromptQualityValidator.ts
-│   │   │   ├── memory
-│   │   │   │   ├── __tests__
-│   │   │   │   │   └── MemoryStore.test.ts
-│   │   │   │   ├── index.ts
-│   │   │   │   ├── MemoryEntry.ts
-│   │   │   │   ├── MemorySearch.ts
-│   │   │   │   └── MemoryStore.ts
 │   │   │   ├── outputParser.ts
 │   │   │   ├── prompts
 │   │   │   │   ├── __tests__
@@ -929,22 +924,6 @@
 │   │   ├── artifacts
 │   │   │   ├── GameArtifact.ts
 │   │   │   └── GameArtifactBuilder.ts
-│   │   ├── assembly
-│   │   │   ├── AssemblyBuilder.ts
-│   │   │   ├── AssemblyChangeGraph.ts
-│   │   │   ├── AssemblyDiffEngine.ts
-│   │   │   ├── AssemblyHistoryIndex.ts
-│   │   │   ├── AssemblyImpactAnalyzer.ts
-│   │   │   ├── AssemblyPersistenceStore.ts
-│   │   │   ├── AssemblyRegistry.ts
-│   │   │   ├── AssemblyReplayEngine.ts
-│   │   │   ├── AssemblyTypes.ts
-│   │   │   ├── AssemblyValidator.ts
-│   │   │   ├── AssemblyVersioning.ts
-│   │   │   ├── DependencyResolver.ts
-│   │   │   ├── FolderMapper.ts
-│   │   │   ├── ScriptAssembler.ts
-│   │   │   └── WorkspaceBuilder.ts
 │   │   ├── cloud
 │   │   │   ├── CloudNodeRegistry.ts
 │   │   │   ├── ClusterTopologyManager.ts
@@ -954,19 +933,13 @@
 │   │   │   └── secrets
 │   │   │       └── GCPSecretProvider.ts
 │   │   ├── common
-│   │   │   └── middleware
-│   │   │       ├── cookies.ts
-│   │   │       ├── errorHandler.ts
-│   │   │       └── security.ts
-│   │   ├── compiler
-│   │   │   ├── CompilerAPI.ts
-│   │   │   ├── CompilerContextManager.ts
-│   │   │   ├── CompilerErrorBoundary.ts
-│   │   │   ├── CompilerOrchestrator.ts
-│   │   │   ├── CompilerTelemetry.ts
-│   │   │   ├── ExecutionGuard.ts
-│   │   │   ├── ProjectIsolationLayer.ts
-│   │   │   └── ProjectRegistry.ts
+│   │   │   ├── middleware
+│   │   │   │   ├── cookies.ts
+│   │   │   │   ├── errorHandler.ts
+│   │   │   │   └── security.ts
+│   │   │   └── runtime
+│   │   │       ├── networkShutdown.ts
+│   │   │       └── runtimeEnvironment.ts
 │   │   ├── contracts
 │   │   │   └── integration
 │   │   │       ├── api.ts
@@ -1002,11 +975,11 @@
 │   │   │   │   ├── index.ts
 │   │   │   │   ├── TraceStore.ts
 │   │   │   │   └── types.ts
-│   │   │   └── pipeline
-│   │   │       └── PipelineConsistencyService.ts
+│   │   │   ├── pipeline
+│   │   │   │   └── PipelineConsistencyService.ts
+│   │   │   └── runtime
+│   │   │       └── executionSignal.ts
 │   │   ├── distributed
-│   │   │   ├── CompilerWorkerNode.ts
-│   │   │   ├── DistributedExecutionCoordinator.ts
 │   │   │   ├── execution
 │   │   │   │   ├── ExecutionContext.ts
 │   │   │   │   ├── ExecutionCoordinator.ts
@@ -1014,8 +987,8 @@
 │   │   │   │   ├── ExecutionWorker.ts
 │   │   │   │   └── index.ts
 │   │   │   ├── JobQueueManager.ts
-│   │   │   ├── JobResultAggregator.ts
-│   │   │   └── WorkerHealthMonitor.ts
+│   │   │   ├── JobResult.ts
+│   │   │   └── JobResultAggregator.ts
 │   │   ├── domain
 │   │   │   ├── BenchmarkEngine.ts
 │   │   │   ├── BestPractices.ts
@@ -1170,8 +1143,12 @@
 │   │   │       └── GameValidationEngine.ts
 │   │   ├── governance
 │   │   │   ├── aiGovernance.ts
-│   │   │   ├── AssemblyGovernanceService.ts
+│   │   │   ├── AssemblyChangeGraph.ts
+│   │   │   ├── AssemblyDiffEngine.ts
+│   │   │   ├── AssemblyImpactAnalyzer.ts
+│   │   │   ├── AssemblyTypes.ts
 │   │   │   ├── CIControlPipeline.ts
+│   │   │   ├── DependencyResolver.ts
 │   │   │   ├── GovernancePolicyEngine.ts
 │   │   │   ├── GovernanceValidator.ts
 │   │   │   └── PolicyRegistry.ts
@@ -1302,11 +1279,13 @@
 │   │   │       │   └── PipelineStore.test.ts
 │   │   │       ├── artifactEnvelope.ts
 │   │   │       ├── ArtifactStore.ts
+│   │   │       ├── conceptEngine.lifecycle.test.ts
+│   │   │       ├── conceptRunner.ts
+│   │   │       ├── conceptStageNodes.test.ts
+│   │   │       ├── conceptStageNodes.ts
 │   │   │       ├── index.ts
-│   │   │       ├── PipelineContext.ts
 │   │   │       ├── PipelineEngine.ts
 │   │   │       ├── PipelineEvents.ts
-│   │   │       ├── PipelineExecutor.ts
 │   │   │       ├── PipelineStage.ts
 │   │   │       ├── repairAncestry.ts
 │   │   │       └── store
@@ -1319,8 +1298,17 @@
 │   │   │   │   ├── pipelineDefinition.ts
 │   │   │   │   └── PlannerEngine.ts
 │   │   │   ├── execution
+│   │   │   │   ├── deterministicServices.test.ts
+│   │   │   │   ├── deterministicServices.ts
+│   │   │   │   ├── PlanExecutor.completedNodes.test.ts
+│   │   │   │   ├── PlanExecutor.controls.test.ts
+│   │   │   │   ├── PlanExecutor.serviceNodes.test.ts
 │   │   │   │   ├── PlanExecutor.test.ts
-│   │   │   │   └── PlanExecutor.ts
+│   │   │   │   ├── PlanExecutor.ts
+│   │   │   │   ├── RunLifecycle.test.ts
+│   │   │   │   ├── RunLifecycle.ts
+│   │   │   │   ├── RunRegistry.test.ts
+│   │   │   │   └── RunRegistry.ts
 │   │   │   ├── ExecutionPlan.ts
 │   │   │   ├── model
 │   │   │   │   └── TaskGraph.ts
@@ -1345,6 +1333,7 @@
 │   │   │   │   ├── ProjectDeletionCoordinator.ts
 │   │   │   │   ├── ProjectLifecycleCoordinator.test.ts
 │   │   │   │   ├── ProjectLifecycleCoordinator.ts
+│   │   │   │   ├── SaaSProjectRepository.tenant.test.ts
 │   │   │   │   └── SaaSProjectRepository.ts
 │   │   │   ├── queue
 │   │   │   │   ├── GenerationQueue.ts
@@ -1403,6 +1392,7 @@
 │   │   │   ├── repository
 │   │   │   │   ├── blueprint.repository.ts
 │   │   │   │   ├── generationHistory.repository.ts
+│   │   │   │   ├── generationHistory.tenant.test.ts
 │   │   │   │   ├── inMemoryProject.repository.ts
 │   │   │   │   ├── project.repository.ts
 │   │   │   │   ├── storageBlueprint.repository.durability.test.ts
@@ -1419,6 +1409,8 @@
 │   │   ├── providers
 │   │   │   ├── __tests__
 │   │   │   │   ├── groq.test.ts
+│   │   │   │   ├── ollamaOnly.test.ts
+│   │   │   │   ├── ollamaRequestLifecycle.test.ts
 │   │   │   │   ├── ollamaStructuredOutput.test.ts
 │   │   │   │   ├── ollamaThinkingBudget.test.ts
 │   │   │   │   ├── ollamaTimeout.test.ts
@@ -1449,6 +1441,7 @@
 │   │   ├── routes
 │   │   │   ├── __tests__
 │   │   │   │   ├── game-generation-blueprint.test.ts
+│   │   │   │   ├── platform.auth-input.test.ts
 │   │   │   │   ├── platform.durability.test.ts
 │   │   │   │   ├── platform.registration.durability.test.ts
 │   │   │   │   ├── projectErasure1.test.ts

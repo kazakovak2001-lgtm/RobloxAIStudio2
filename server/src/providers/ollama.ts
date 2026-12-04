@@ -5,7 +5,15 @@ import {
   previewForDebug,
 } from "./providerTelemetry";
 import { LLMError } from "../types/llm";
-import { fetchWithTimeout, withRetry, requestBudgetFor } from "./llmUtils";
+import {
+  fetchWithTimeout,
+  openGuardedRequest,
+  withRetry,
+  requestBudgetFor,
+  LLMAbortedError,
+  LLMTimeoutError,
+  type GuardedRequest,
+} from "./llmUtils";
 
 export class OllamaProvider implements LLMProvider {
   readonly name = "ollama";
@@ -111,111 +119,126 @@ export class OllamaProvider implements LLMProvider {
           console.log(`[ollama-debug] prompt: ${previewForDebug(prompt)}`);
         }
 
-        let response: Response;
+        // AUDIT-07 / fix-04. Connect and body reads are both bounded by `timeout`
+        // (body: per chunk), and `options.signal` aborts the socket, not only the
+        // wait. A failed attempt is released in the `finally` below.
+        let guarded: GuardedRequest;
         try {
-          response = await fetchWithTimeout(
+          guarded = await openGuardedRequest(
             url,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(requestBody),
             },
-            timeout,
+            { timeoutMs: timeout, signal: options?.signal },
           );
         } catch (fetchErr) {
-          console.error(
-            `[llm] provider=ollama model=${model} request failed:`,
-            fetchErr instanceof Error ? fetchErr.message : fetchErr,
-          );
+          if (!(fetchErr instanceof LLMAbortedError)) {
+            console.error(
+              `[llm] provider=ollama model=${model} request failed:`,
+              fetchErr instanceof Error ? fetchErr.message : fetchErr,
+            );
+          }
           throw fetchErr;
         }
 
-        if (!response.ok) {
-          const errorText = await response.text().catch(() => "");
-          throw new LLMError(
-            `Ollama API error: ${response.status}${errorText ? `: ${errorText}` : ""}`,
-            "ollama",
-            response.status,
-            response.status >= 500,
-          );
-        }
+        try {
+          const response = guarded.response;
+          if (!response.ok) {
+            const errorText = await guarded.readText().catch((e: unknown) => {
+              if (e instanceof LLMAbortedError || e instanceof LLMTimeoutError)
+                throw e;
+              return "";
+            });
+            throw new LLMError(
+              `Ollama API error: ${response.status}${errorText ? `: ${errorText}` : ""}`,
+              "ollama",
+              response.status,
+              response.status >= 500,
+            );
+          }
 
-        if (!response.body) throw new LLMError("No response body", "ollama");
+          if (!response.body) throw new LLMError("No response body", "ollama");
 
-        // Ollama streams newline-delimited JSON. Each line carries a `response`
-        // fragment; the final line carries `done: true` plus the run metadata.
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let content = "";
-        let tokensUsed: number | undefined;
+          // Ollama streams newline-delimited JSON. Each line carries a `response`
+          // fragment; the final line carries `done: true` plus the run metadata.
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let content = "";
+          let tokensUsed: number | undefined;
 
-        let doneReason: string | undefined;
+          let doneReason: string | undefined;
 
-        const consumeLine = (line: string): void => {
-          if (!line.trim()) return;
-          let chunk: {
-            response?: string;
-            done?: boolean;
-            done_reason?: string;
-            eval_count?: number;
-            error?: string;
+          const consumeLine = (line: string): void => {
+            if (!line.trim()) return;
+            let chunk: {
+              response?: string;
+              done?: boolean;
+              done_reason?: string;
+              eval_count?: number;
+              error?: string;
+            };
+            try {
+              chunk = JSON.parse(line);
+            } catch {
+              // A partial or non-JSON line is not fatal on its own; the stream is
+              // reassembled by newline and the final `done` chunk is what matters.
+              return;
+            }
+            if (chunk.error) {
+              throw new LLMError(`Ollama API error: ${chunk.error}`, "ollama");
+            }
+            if (chunk.response) content += chunk.response;
+            if (chunk.done) {
+              if (chunk.eval_count !== undefined) tokensUsed = chunk.eval_count;
+              if (chunk.done_reason !== undefined)
+                doneReason = chunk.done_reason;
+            }
           };
-          try {
-            chunk = JSON.parse(line);
-          } catch {
-            // A partial or non-JSON line is not fatal on its own; the stream is
-            // reassembled by newline and the final `done` chunk is what matters.
-            return;
-          }
-          if (chunk.error) {
-            throw new LLMError(`Ollama API error: ${chunk.error}`, "ollama");
-          }
-          if (chunk.response) content += chunk.response;
-          if (chunk.done) {
-            if (chunk.eval_count !== undefined) tokensUsed = chunk.eval_count;
-            if (chunk.done_reason !== undefined) doneReason = chunk.done_reason;
-          }
-        };
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-          for (const line of lines) consumeLine(line);
+          for (;;) {
+            const chunk = await guarded.nextChunk();
+            if (chunk === null) break;
+            buffer += decoder.decode(chunk, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const line of lines) consumeLine(line);
+          }
+          buffer += decoder.decode();
+          consumeLine(buffer);
+
+          // Ollama's own `done_reason` is the truth about how generation ended;
+          // "length" means num_predict was hit before the model was finished,
+          // which is exactly the truncation this provider needs to surface
+          // rather than silently reporting as a normal completion.
+          const finishReason: "complete" | "length" | "error" =
+            doneReason === "length" ? "length" : "complete";
+
+          logProviderCall({
+            provider: "ollama",
+            model,
+            status: response.status,
+            durationMs: Date.now() - start,
+            responseChars: content.length,
+            tokensUsed,
+            finishReason,
+          });
+
+          return {
+            content,
+            model,
+            tokensUsed,
+            finishReason,
+            durationMs: Date.now() - start,
+          };
+        } finally {
+          guarded.release();
         }
-        buffer += decoder.decode();
-        consumeLine(buffer);
-
-        // Ollama's own `done_reason` is the truth about how generation ended;
-        // "length" means num_predict was hit before the model was finished,
-        // which is exactly the truncation this provider needs to surface
-        // rather than silently reporting as a normal completion.
-        const finishReason: "complete" | "length" | "error" =
-          doneReason === "length" ? "length" : "complete";
-
-        logProviderCall({
-          provider: "ollama",
-          model,
-          status: response.status,
-          durationMs: Date.now() - start,
-          responseChars: content.length,
-          tokensUsed,
-          finishReason,
-        });
-
-        return {
-          content,
-          model,
-          tokensUsed,
-          finishReason,
-          durationMs: Date.now() - start,
-        };
       },
       this.maxRetries,
       "ollama",
+      options?.signal,
     );
   }
 
@@ -227,7 +250,7 @@ export class OllamaProvider implements LLMProvider {
     const model = options?.model ?? this.defaultModel;
     const timeout = options?.timeout ?? this.defaultTimeout;
 
-    const response = await fetchWithTimeout(
+    const guarded = await openGuardedRequest(
       `${this.baseUrl}/api/generate`,
       {
         method: "POST",
@@ -242,38 +265,42 @@ export class OllamaProvider implements LLMProvider {
           },
         }),
       },
-      timeout,
+      { timeoutMs: timeout, signal: options?.signal },
     );
 
-    if (!response.ok)
-      throw new LLMError(
-        `Ollama stream error: ${response.status}`,
-        "ollama",
-        response.status,
-      );
-    if (!response.body) throw new LLMError("No response body", "ollama");
+    try {
+      if (!guarded.response.ok)
+        throw new LLMError(
+          `Ollama stream error: ${guarded.response.status}`,
+          "ollama",
+          guarded.response.status,
+        );
+      if (!guarded.response.body)
+        throw new LLMError("No response body", "ollama");
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
-          const json = JSON.parse(line) as {
-            response?: string;
-            done?: boolean;
-          };
-          if (json.response) onChunk(json.response);
-        } catch {
-          /* skip */
+      const decoder = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const chunk = await guarded.nextChunk();
+        if (chunk === null) break;
+        buffer += decoder.decode(chunk, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            const json = JSON.parse(line) as {
+              response?: string;
+              done?: boolean;
+            };
+            if (json.response) onChunk(json.response);
+          } catch {
+            /* skip */
+          }
         }
       }
+    } finally {
+      guarded.release();
     }
   }
 

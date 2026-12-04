@@ -3,15 +3,31 @@
   "roadmapId": "CUTOVER-1D",
   "status": "readiness-only",
   "runtimePair": {
-    "id": "MAR-004-db2b47d2-4ed1b237",
+    "id": "MAR-004-27c66fd-0edb384",
+    "previousRuntimePairs": [
+      {
+        "id": "MAR-004-ca974b5-85f5370",
+        "backendCommit": "ca974b53931e71535036924cd2ac1b68a55c31c6",
+        "frontendCommit": "85f5370489aeac4b3c28e9547b5186de9139a64b",
+        "recordedIn": "RELEASE-BASELINE-1",
+        "note": "Historical. Replaced by RELEASE-BASELINE-2 after the local release commits 27c66fd and 0edb384."
+      },
+      {
+        "id": "PAIR-CONTROL-2",
+        "backendCommit": "db2b47d26c8470cce47686949026b3f238429bef",
+        "frontendCommit": "4ed1b2373e5869296e0e280d23e7fc71d3eee3e9",
+        "recordedIn": "PAIR-CONTROL-2",
+        "note": "Historical. Replaced by RELEASE-BASELINE-1."
+      }
+    ],
     "backend": {
       "repository": "kazakovak2001-lgtm/RobloxAIStudio2",
-      "commit": "db2b47d26c8470cce47686949026b3f238429bef"
+      "commit": "27c66fdb2f128db86090d8c677e62132a203cc8d"
     },
     "frontend": {
       "repository": "kazakovak2001-lgtm/Frontend",
       "controlBranch": "pair/release-control",
-      "runtimeCommit": "4ed1b2373e5869296e0e280d23e7fc71d3eee3e9"
+      "runtimeCommit": "0edb384eeb225f578f679a4759427a85c801124c"
     }
   },
   "canonicalBranches": {
@@ -25,7 +41,7 @@
   },
   "frontendRelease": {
     "repository": "kazakovak2001-lgtm/Frontend",
-    "commit": "85f5370489aeac4b3c28e9547b5186de9139a64b"
+    "commit": "0e1102e99913d80e7a48d1fa493649f844e235db"
   },
   "activeRelease": {
     "files": [
@@ -68,24 +84,58 @@
   },
   "rollbackInventory": {
     "mode": "independent-cutover-1a-and-1b-artifacts",
-    "files": [
-      "Dockerfile",
-      "deploy/docker-compose.yml",
-      "deploy/nginx.conf",
-      "docker-compose.yml",
-      "package.json",
-      "tsconfig.json",
-      "vite.config.ts",
-      "tailwind.config.js",
-      "postcss.config.js",
-      "index.html"
-    ],
-    "directories": ["src"],
+    "files": ["docker-compose.yml", "package.json"],
+    "directories": [],
     "knownMissing": [
       {
         "path": "public",
         "referencedBy": "Dockerfile",
         "classification": "legacy-combined-stack-not-executable"
+      },
+      {
+        "path": "Dockerfile",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "deploy/docker-compose.yml",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "deploy/nginx.conf",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "tsconfig.json",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "vite.config.ts",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "tailwind.config.js",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "postcss.config.js",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "index.html",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
+      },
+      {
+        "path": "src",
+        "referencedBy": "rollbackInventory (legacy root frontend)",
+        "classification": "removed-legacy-root-frontend"
       }
     ],
     "classification": "prior combined stack is archival only; executable rollback uses the independently verified backend and Frontend artifacts"

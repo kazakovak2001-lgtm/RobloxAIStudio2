@@ -24,6 +24,7 @@ import {
   loginRateLimiter,
   requireApiKeyCapability,
 } from "../common/middleware/security";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 interface UserPreferences {
   appearance: "dark" | "system";
@@ -61,7 +62,7 @@ export function createPlatformRouter({
     req: Request,
     res: Response,
   ): Promise<boolean> => {
-    if (process.env.NODE_ENV !== "production") return true;
+    if (isDevelopmentRuntime()) return true;
     const userId = await access.requireAuthenticatedUser(req, res);
     if (!userId) return false;
     if (!platformOperatorUserIds.has(userId)) {
@@ -90,7 +91,10 @@ export function createPlatformRouter({
   // ─── Auth ─────────────────────────────────────────────────
 
   router.post("/auth/register", async (req, res) => {
-    const { email, password, displayName } = req.body;
+    // Express 4 does not forward a rejected async handler to errorHandler, so
+    // every throw below must be contained here. Non-string input is refused
+    // before any string method runs on it.
+    const { email, password, displayName } = req.body ?? {};
     if (!email || !password || !displayName) {
       res.status(400).json({
         success: false,
@@ -98,21 +102,34 @@ export function createPlatformRouter({
       });
       return;
     }
-
-    const preparedUser = users.prepareCreate({ email, displayName });
-    const preparedAuth = await auth.prepareRegistration(
-      preparedUser.user.email,
-      password,
-      preparedUser.user.id,
-    );
-    if (users.getByEmail(preparedAuth.normalizedEmail)) {
-      res
-        .status(409)
-        .json({ success: false, error: "Email already registered" });
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      typeof displayName !== "string"
+    ) {
+      res.status(400).json({
+        success: false,
+        error: "email, password, and displayName must be strings",
+      });
       return;
     }
 
+    let normalizedEmail: string | null = null;
     try {
+      const preparedUser = users.prepareCreate({ email, displayName });
+      const preparedAuth = await auth.prepareRegistration(
+        preparedUser.user.email,
+        password,
+        preparedUser.user.id,
+      );
+      normalizedEmail = preparedAuth.normalizedEmail;
+      if (users.getByEmail(preparedAuth.normalizedEmail)) {
+        res
+          .status(409)
+          .json({ success: false, error: "Email already registered" });
+        return;
+      }
+
       await storage.applyDurableBatch([
         preparedUser.mutation,
         ...preparedAuth.mutations,
@@ -132,7 +149,7 @@ export function createPlatformRouter({
       if (
         error instanceof DurableStorageConflictError &&
         error.collection === "auth_credentials" &&
-        error.id === preparedAuth.normalizedEmail
+        error.id === normalizedEmail
       ) {
         res
           .status(409)
@@ -144,20 +161,27 @@ export function createPlatformRouter({
   });
 
   router.post("/auth/login", loginRateLimiter, async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
     if (!email || !password) {
       res
         .status(400)
         .json({ success: false, error: "email and password required" });
       return;
     }
-    const user = users.getByEmail(email);
-    if (!user) {
-      res.status(401).json({ success: false, error: "Invalid credentials" });
+    if (typeof email !== "string" || typeof password !== "string") {
+      res
+        .status(400)
+        .json({ success: false, error: "email and password must be strings" });
       return;
     }
 
     try {
+      const user = users.getByEmail(email);
+      if (!user) {
+        res.status(401).json({ success: false, error: "Invalid credentials" });
+        return;
+      }
+
       const result = await auth.loginDurable(email, password, user.id);
       if (!result.success) {
         res.status(401).json({ success: false, error: result.error });

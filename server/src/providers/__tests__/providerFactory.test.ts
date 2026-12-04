@@ -67,50 +67,47 @@ describe("LLMProviderFactory", () => {
     expect(result.provider).toBeNull();
   });
 
-  it("creates OpenAI provider when key present", () => {
+  // Ollama-only (owner decision, 2026-12-02): cloud keys never select a
+  // provider. Exhaustive cases live in ollamaOnly.test.ts.
+  it("does not create an OpenAI provider from a key alone", () => {
     process.env.OPENAI_API_KEY = "sk-test";
     const result = LLMProviderFactory.create();
-    expect(result.mode).toBe("openai");
-    expect(result.provider).not.toBeNull();
-    expect(result.provider!.name).toBe("openai");
+    expect(result.mode).toBe("none");
+    expect(result.provider).toBeNull();
   });
 
-  it("creates Groq provider when key present", () => {
+  it("does not create a Groq provider from a key alone", () => {
     process.env.GROQ_API_KEY = "gsk_test";
     const result = LLMProviderFactory.create();
-    expect(result.mode).toBe("groq");
-    expect(result.provider!.name).toBe("groq");
+    expect(result.mode).toBe("none");
+    expect(result.provider).toBeNull();
   });
 
-  it("OpenAI has higher priority than Anthropic", () => {
+  it("selects Ollama over any cloud key when an endpoint is configured", () => {
     process.env.OPENAI_API_KEY = "sk-test";
     process.env.ANTHROPIC_API_KEY = "ant-test";
+    process.env.OLLAMA_URL = "http://127.0.0.1:11434";
     const result = LLMProviderFactory.create();
-    expect(result.mode).toBe("openai");
-  });
-
-  it("Anthropic selected when no OpenAI key", () => {
-    process.env.ANTHROPIC_API_KEY = "ant-test";
-    const result = LLMProviderFactory.create();
-    expect(result.mode).toBe("anthropic");
+    expect(result.mode).toBe("ollama");
   });
 
   it("DEFAULT_MODEL overrides model selection", () => {
-    process.env.OPENAI_API_KEY = "sk-test";
-    process.env.DEFAULT_MODEL = "gpt-4";
+    process.env.OLLAMA_URL = "http://127.0.0.1:11434";
+    process.env.DEFAULT_MODEL = "qwen2.5-coder:7b";
     const result = LLMProviderFactory.create();
-    expect(result.model).toBe("gpt-4");
+    expect(result.model).toBe("qwen2.5-coder:7b");
   });
 
-  it("DEFAULT_PROVIDER forces specific provider with key", () => {
-    process.env.OPENAI_API_KEY = "sk-test";
+  it("refuses DEFAULT_PROVIDER=groq even with its key present", () => {
     process.env.GROQ_API_KEY = "groq-test";
     process.env.DEFAULT_PROVIDER = "groq";
     const result = LLMProviderFactory.create();
-    expect(result.mode).toBe("groq");
+    expect(result.mode).toBe("none");
+    expect(result.provider).toBeNull();
+    expect(result.unsatisfied).toBe(true);
   });
 
-  it("falls back to none if DEFAULT_PROVIDER key missing", () => {
+  it("falls back to none if DEFAULT_PROVIDER names a refused cloud provider", () => {
     process.env.DEFAULT_PROVIDER = "openai";
     // No OPENAI_API_KEY set
     const result = LLMProviderFactory.create();
@@ -181,15 +178,16 @@ describe("LLMProviderFactory — explicit provider selection", () => {
     expect(result.requested).toBe("ollama");
   });
 
-  it("resolves OpenRouter from DEFAULT_PROVIDER when a key is present", () => {
+  it("refuses OpenRouter from DEFAULT_PROVIDER even when a key is present", () => {
     process.env.DEFAULT_PROVIDER = "openrouter";
     process.env.OPENROUTER_API_KEY = "or-test";
 
     const result = LLMProviderFactory.create();
 
-    expect(result.mode).toBe("openrouter");
-    expect(result.provider!.name).toBe("openrouter");
-    expect(result.unsatisfied).toBeUndefined();
+    expect(result.mode).toBe("none");
+    expect(result.provider).toBeNull();
+    expect(result.unsatisfied).toBe(true);
+    expect(result.requested).toBe("openrouter");
   });
 
   it("reports OpenRouter as unsatisfied when its key is missing", () => {
@@ -255,8 +253,8 @@ describe("LLMProviderFactory — explicit provider selection", () => {
   });
 
   /**
-   * The keyless Ollama path must not have relaxed credential checking for
-   * anyone else. Every cloud provider still fails closed without its key.
+   * Cloud providers are refused outright under the Ollama-only decision. A
+   * present credential must not turn a refused request into a resolved one.
    */
   it.each([
     ["openai", "OPENAI_API_KEY"],
@@ -264,23 +262,26 @@ describe("LLMProviderFactory — explicit provider selection", () => {
     ["gemini", "GEMINI_API_KEY"],
     ["groq", "GROQ_API_KEY"],
     ["openrouter", "OPENROUTER_API_KEY"],
-  ])("still requires a credential for forced %s", (provider, keyName) => {
-    process.env.DEFAULT_PROVIDER = provider;
+  ])(
+    "refuses forced %s with or without its credential",
+    (provider, keyName) => {
+      process.env.DEFAULT_PROVIDER = provider;
 
-    const withoutKey = LLMProviderFactory.create();
+      const withoutKey = LLMProviderFactory.create();
 
-    expect(withoutKey.provider).toBeNull();
-    expect(withoutKey.mode).toBe("none");
-    expect(withoutKey.unsatisfied).toBe(true);
-    expect(withoutKey.requested).toBe(provider);
+      expect(withoutKey.provider).toBeNull();
+      expect(withoutKey.mode).toBe("none");
+      expect(withoutKey.unsatisfied).toBe(true);
+      expect(withoutKey.requested).toBe(provider);
 
-    process.env[keyName] = "test-credential";
-    const withKey = LLMProviderFactory.create();
+      process.env[keyName] = "test-credential";
+      const withKey = LLMProviderFactory.create();
 
-    expect(withKey.mode).toBe(provider);
-    expect(withKey.provider).not.toBeNull();
-    expect(withKey.unsatisfied).toBeUndefined();
-  });
+      expect(withKey.provider).toBeNull();
+      expect(withKey.mode).toBe("none");
+      expect(withKey.unsatisfied).toBe(true);
+    },
+  );
 });
 
 /**
@@ -330,18 +331,34 @@ describe("shouldRefuseStartupWithoutProvider", () => {
 describe("describeAiMode", () => {
   useIsolatedProviderEnv();
 
-  it("reports stub for an unconfigured process", () => {
-    expect(describeAiMode(LLMProviderFactory.create())).toEqual({
-      llm: "stub",
+  it("reports not_configured for an unconfigured process, never stub", () => {
+    const summary = describeAiMode(LLMProviderFactory.create());
+
+    expect(summary).toEqual({
+      llm: "not_configured",
+      llmStatus: "not_configured",
     });
+    expect(JSON.stringify(summary)).not.toContain("stub");
   });
 
-  it("reports the unsatisfied request without leaking configuration", () => {
+  it("reports unavailable for a refused cloud request, without leaking configuration", () => {
     process.env.DEFAULT_PROVIDER = "openrouter";
 
     expect(describeAiMode(LLMProviderFactory.create())).toEqual({
-      llm: "stub",
+      llm: "unavailable",
+      llmStatus: "unavailable",
       requested: "openrouter",
+      unsatisfied: true,
+    });
+  });
+
+  it("reports unavailable for an explicit Ollama request that cannot be constructed", () => {
+    process.env.DEFAULT_PROVIDER = "ollama";
+
+    expect(describeAiMode(LLMProviderFactory.create())).toEqual({
+      llm: "unavailable",
+      llmStatus: "unavailable",
+      requested: "ollama",
       unsatisfied: true,
     });
   });
@@ -355,6 +372,7 @@ describe("describeAiMode", () => {
 
     expect(summary).toEqual({
       llm: "ollama",
+      llmStatus: "connected",
       model: "qwen2.5-coder:7b",
       requested: "ollama",
     });

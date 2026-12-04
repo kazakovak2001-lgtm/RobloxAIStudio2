@@ -43,7 +43,7 @@
     },
     {
       "root": "server/src/pipeline/v2",
-      "pattern": "(?:PipelineEngine|PipelineExecutor)\\.ts$"
+      "pattern": "PipelineEngine\\.ts$"
     },
     {
       "root": "server/src/execution",
@@ -125,28 +125,13 @@
       "id": "pipeline-v2-engine",
       "capability": "execution-engine",
       "path": "server/src/pipeline/v2/PipelineEngine.ts",
-      "classification": "preview",
+      "classification": "bounded-adapter",
       "owner": "pipeline",
-      "productionUse": "preview-route",
-      "responsibility": "Preview stage pipeline with in-memory persistence and artifact review facilities.",
-      "replacement": "planning-plan-executor",
+      "productionUse": "adapter-only",
+      "responsibility": "Lifecycle and orchestration layer for concept/experience runs over PlanExecutor. Owns the run registry, artifact store, audit and metrics for those runs. Holds no generation logic; PlanExecutor runs every stage. Single production importer: routes/concept.ts (index.ts re-exports it).",
       "allowedImporters": [
         "server/src/pipeline/v2/index.ts",
         "server/src/routes/concept.ts"
-      ]
-    },
-    {
-      "id": "pipeline-v2-executor",
-      "capability": "execution-engine",
-      "path": "server/src/pipeline/v2/PipelineExecutor.ts",
-      "classification": "preview",
-      "owner": "pipeline",
-      "productionUse": "preview-internal",
-      "responsibility": "Internal executor owned by the preview Pipeline v2 facade.",
-      "replacement": "planning-plan-executor",
-      "allowedImporters": [
-        "server/src/pipeline/v2/PipelineEngine.ts",
-        "server/src/pipeline/v2/index.ts"
       ]
     },
     {
@@ -419,6 +404,15 @@
       "owner": "world",
       "productionUse": "allowed",
       "responsibility": "Bridges the world runtime to simulation. Reached only through routes/world.ts."
+    },
+    {
+      "id": "planning-run-registry",
+      "capability": "execution-lifecycle",
+      "path": "server/src/planning/execution/RunRegistry.ts",
+      "classification": "bounded-adapter",
+      "owner": "planning",
+      "productionUse": "adapter-only",
+      "responsibility": "Per-run RunLifecycle registry keyed by project and run id. It is a Map held in the memory of one process: no persistence and no sharing between workers. Run state is lost on process restart; durable pipeline state is recovered from the store, and a cancel that was pending (cancelling) completes as cancelled. With more than one process, each process sees only its own runs, so cancel or pause can be lost or inconsistent across them. It does not run generation itself."
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
 } from "express";
 import type { LLMProvider } from "../ai/provider";
 import type { AgentRegistry } from "../agents/core/AgentRegistry";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 interface ChatMessage {
   role: "user" | "assistant" | "system";
@@ -27,7 +28,7 @@ function requireAiChatUserSession(
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }
@@ -60,13 +61,12 @@ export function createAiChatRouter(
     const lastUser = [...trimmed].reverse().find((m) => m.role === "user");
 
     if (!llm) {
-      res.json({
-        success: true,
-        data: {
-          role: "assistant",
-          content: `I understand: "${(lastUser?.content ?? "").slice(0, 100)}"\n\n**Stub mode** — set OPENAI_API_KEY or ANTHROPIC_API_KEY for real AI.`,
-          model: "stub",
-        },
+      // Fail closed: with no Ollama provider there is no AI answer, and no
+      // canned reply is returned in its place.
+      res.status(503).json({
+        success: false,
+        error:
+          "AI provider unavailable: Ollama is not configured. Set OLLAMA_URL, or OLLAMA_LOCAL=true for a localhost Ollama, to enable the only permitted LLM provider.",
       });
       return;
     }

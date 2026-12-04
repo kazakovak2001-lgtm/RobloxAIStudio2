@@ -30,14 +30,11 @@ services:
       STORAGE_PROVIDER: postgres
       DATABASE_URL: postgresql://${POSTGRES_USER:-studio}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-roblox_ai_studio}
       FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL to the standalone Frontend origin}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # Ollama is the only permitted LLM provider. Cloud API keys are not
+      # forwarded, so this container cannot select or call a cloud provider.
       OLLAMA_URL: ${OLLAMA_URL:-${OLLAMA_BASE_URL:-}}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3}
       REQUIRE_LLM_PROVIDER: "true"
     depends_on:
       postgres:

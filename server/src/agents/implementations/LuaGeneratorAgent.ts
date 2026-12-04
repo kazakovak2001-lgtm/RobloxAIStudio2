@@ -9,6 +9,7 @@ import {
   buildSpatialDesign,
   describeSpatialDesign,
 } from "../../validation/spatialDesign";
+import { currentExecutionSignal } from "../../core/runtime/executionSignal";
 
 const DEFAULT_SERVICES = ["GameManager", "DataService", "PlayerService"];
 
@@ -813,6 +814,7 @@ export class LuaGeneratorAgent extends BaseAgent {
     const raw = await this.llm.generate(prompt, {
       ...options,
       responseSchema: this.outputSchema,
+      signal: currentExecutionSignal(),
     });
     let parsed = LLMOutputParser.extractJSON(raw);
     if (!parsed) {

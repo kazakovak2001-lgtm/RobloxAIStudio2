@@ -23,6 +23,7 @@ import { ArtifactStore } from "../pipeline/v2";
 import type { CreateBlueprintInput } from "../projects/types/blueprint";
 import { createPlanningRouter } from "../routes/planning";
 import type { ProjectAccessControl } from "../routes/projects";
+import { runDeterministicService } from "../planning/execution/deterministicServices";
 
 /**
  * PIPELINE-1A. The pipeline is server-owned, versioned data, and a plan that
@@ -65,6 +66,7 @@ describe("PIPELINE-1A pipeline definition", () => {
   it("names only agents the registry actually provides", () => {
     const registered = new Set(new AgentRegistry().registeredTypes());
     const missing = GAME_GENERATION_PIPELINE.nodes
+      .filter((node) => node.kind !== "service")
       .map((node) => node.agent)
       .filter((agent) => !registered.has(agent));
 
@@ -365,6 +367,8 @@ async function runGeneration(registry: AgentRegistry) {
     null,
     registry,
     new ArtifactStore(),
+    undefined,
+    { provider: "ollama", model: "fixture-model" },
   );
 
   await service.createBlueprint(USER_ID, PROJECT_ID, blueprintInput());
@@ -475,7 +479,7 @@ describe("PIPELINE-1A executor reports only work that happened", () => {
       plan.planId,
       plan.graph,
       () => Promise.resolve({ ok: true }),
-      { stopOnFailure: false },
+      { stopOnFailure: false, serviceExecutor: runDeterministicService },
     );
 
     expect(result.success).toBe(true);
