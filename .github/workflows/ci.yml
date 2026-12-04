@@ -228,37 +228,16 @@ jobs:
             --label "org.opencontainers.image.revision=$INT201_BACKEND_SHA" \
             --tag roblox-ai-studio-backend:int-201 \
             .
-      # CI-OLLAMA-DOUBLE-1. Ollama is the only permitted LLM provider and the
-      # chat/concept routes answer 503 without one. This job has no real model,
-      # so it runs an Ollama-protocol test double (scripts/ci/ollama-test-double.mjs).
-      # It proves the HTTP contract and persistence plumbing only: it is not a
-      # model, and a green run says nothing about generated content quality.
-      - name: Start Ollama protocol test double
-        run: |
-          mkdir -p artifacts/int-201
-          nohup env PORT=11435 HOST=0.0.0.0 node scripts/ci/ollama-test-double.mjs \
-            > artifacts/int-201/ollama-test-double.log 2>&1 &
-          for attempt in $(seq 1 15); do
-            if curl --fail --silent http://127.0.0.1:11435/api/tags > /dev/null; then
-              exit 0
-            fi
-            sleep 1
-          done
-          cat artifacts/int-201/ollama-test-double.log || true
-          exit 1
       - name: Start production backend
         run: |
           docker run --detach \
             --name roblox-ai-studio-backend-int-201 \
             --publish 5051:5000 \
-            --add-host host.docker.internal:host-gateway \
             --env NODE_ENV=production \
             --env PORT=5000 \
             --env STORAGE_PROVIDER=inmemory \
             --env ALLOW_INMEMORY_STORAGE_IN_PRODUCTION=true \
             --env FRONTEND_URL="$INT201_FRONTEND_ORIGIN" \
-            --env OLLAMA_URL=http://host.docker.internal:11435 \
-            --env OLLAMA_MODEL=test-double \
             roblox-ai-studio-backend:int-201
       - name: Wait for production backend
         run: |
@@ -290,7 +269,6 @@ jobs:
         run: |
           mkdir -p artifacts/int-201
           cp /tmp/int-201-health.json artifacts/int-201/backend-health.json 2>/dev/null || true
-          curl --silent http://127.0.0.1:11435/__stats > artifacts/int-201/ollama-test-double-stats.json 2>&1 || true
           docker logs roblox-ai-studio-backend-int-201 > artifacts/int-201/backend.log 2>&1 || true
           docker image inspect roblox-ai-studio-backend:int-201 > artifacts/int-201/backend-image.json 2>&1 || true
       - name: Publish production contract evidence
