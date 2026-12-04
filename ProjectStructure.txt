@@ -620,6 +620,7 @@
 │   ├── ci
 │   │   ├── __tests__
 │   │   │   └── resolve-frontend-control-pair.test.sh
+│   │   ├── ollama-test-double.mjs
 │   │   ├── resolve-frontend-control-head.sh
 │   │   └── verify-frontend-control-pair.sh
 │   ├── cleanup
@@ -689,6 +690,7 @@
 │   │   │   ├── blueprint2.intent-sync.test.ts
 │   │   │   ├── bugConditionExploration.test.ts
 │   │   │   ├── build1.production-bundle.test.ts
+│   │   │   ├── ci.ollama-test-double.test.ts
 │   │   │   ├── conceptRoute.lifecycle.test.ts
 │   │   │   ├── core1b.persistence.test.ts
 │   │   │   ├── core1b.postgres.integration.test.ts

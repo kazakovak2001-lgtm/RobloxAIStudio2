@@ -523,6 +523,7 @@ scripts/architecture/layer-debt-evidence.ts
 scripts/backup-database.sh
 scripts/build-server-bundle.mjs
 scripts/ci/__tests__/resolve-frontend-control-pair.test.sh
+scripts/ci/ollama-test-double.mjs
 scripts/ci/resolve-frontend-control-head.sh
 scripts/ci/verify-frontend-control-pair.sh
 scripts/cleanup/audit-legacy-frontend-decommission.mjs
@@ -585,6 +586,7 @@ server/src/__tests__/blueprint1.immutable-snapshot.test.ts
 server/src/__tests__/blueprint2.intent-sync.test.ts
 server/src/__tests__/bugConditionExploration.test.ts
 server/src/__tests__/build1.production-bundle.test.ts
+server/src/__tests__/ci.ollama-test-double.test.ts
 server/src/__tests__/conceptRoute.lifecycle.test.ts
 server/src/__tests__/core1b.persistence.test.ts
 server/src/__tests__/core1b.postgres.integration.test.ts
