@@ -239,7 +239,13 @@ export class PlanExecutor {
     const start = Date.now();
 
     // Trace: node started
-    this.tracer.traceNodeStart(node.id, node.id, node.agent, node.input);
+    this.tracer.traceNodeStart(
+      node.id,
+      node.id,
+      node.agent,
+      node.input,
+      projectId,
+    );
 
     // Build input: node input + accumulated outputs from completed dependencies
     const accumulatedOutputs = graph.getAccumulatedOutputs();
@@ -263,6 +269,7 @@ export class PlanExecutor {
           node.id,
           node.agent,
           memory.merged,
+          projectId,
         );
       }
     } catch {
@@ -331,6 +338,7 @@ export class PlanExecutor {
           activeAgent,
           evaluation.score.quality,
           evaluation.passed,
+          projectId,
         );
 
         // Record execution result for future adaptive decisions
@@ -376,6 +384,7 @@ export class PlanExecutor {
           durationMs,
           evaluation.score.quality,
           evaluation.passed,
+          projectId,
         );
 
         return;
@@ -440,6 +449,7 @@ export class PlanExecutor {
             activeAgent,
             error,
             durationMs,
+            projectId,
           );
         }
       }

@@ -110,11 +110,13 @@ export class ExecutionTracer {
     nodeId: string,
     agentId: string,
     input: unknown,
+    projectId?: string,
   ): void {
     this.emit({
       executionId,
       nodeId,
       agentId,
+      projectId,
       eventType: "node.started",
       timestamp: Date.now(),
       input,
@@ -129,6 +131,7 @@ export class ExecutionTracer {
     durationMs: number,
     evaluationScore?: number,
     evaluationPassed?: boolean,
+    projectId?: string,
   ): void {
     this.store.updateTrace(executionId, {
       completedNodes:
@@ -139,6 +142,7 @@ export class ExecutionTracer {
       executionId,
       nodeId,
       agentId,
+      projectId,
       eventType: "node.completed",
       timestamp: Date.now(),
       output,
@@ -154,6 +158,7 @@ export class ExecutionTracer {
     agentId: string,
     error: string,
     durationMs: number,
+    projectId?: string,
   ): void {
     this.store.updateTrace(executionId, {
       failedNodes: (this.store.getTrace(executionId)?.failedNodes ?? 0) + 1,
@@ -163,6 +168,7 @@ export class ExecutionTracer {
       executionId,
       nodeId,
       agentId,
+      projectId,
       eventType: "node.failed",
       timestamp: Date.now(),
       error,
@@ -177,11 +183,13 @@ export class ExecutionTracer {
     nodeId: string,
     agentId: string,
     memoryDelta: unknown,
+    projectId?: string,
   ): void {
     this.emit({
       executionId,
       nodeId,
       agentId,
+      projectId,
       eventType: "memory.injected",
       timestamp: Date.now(),
       memoryDelta,
@@ -194,11 +202,13 @@ export class ExecutionTracer {
     agentId: string,
     score: number,
     passed: boolean,
+    projectId?: string,
   ): void {
     this.emit({
       executionId,
       nodeId,
       agentId,
+      projectId,
       eventType: "evaluation.scored",
       timestamp: Date.now(),
       evaluationScore: score,
