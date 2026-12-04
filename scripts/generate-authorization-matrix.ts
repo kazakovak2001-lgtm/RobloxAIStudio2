@@ -263,6 +263,7 @@ const blueprintProposalEvidence =
   "server/src/__tests__/definechat1.proposal-routes.test.ts";
 const socketLeaveParityEvidence =
   "server/src/__tests__/security2gE.socket-leave-parity.test.ts";
+const terminalSocketEvidence = "server/src/__tests__/terminal.socket.test.ts";
 const directProjectRouteEvidence =
   "server/src/__tests__/security2gE.project-routes.test.ts";
 const indirectBlueprintEvidence =
@@ -1531,6 +1532,33 @@ const overrides = new Map<
       socketLeaveParityEvidence,
     ),
   ],
+  // Interactive Claude Code terminal (`/terminal` namespace). It has its own
+  // authentication that never skips in development, and every event re-checks
+  // ownership of the explicit projectId before touching a session keyed by
+  // (authenticated user, that project).
+  ...(
+    [
+      ["terminal:open", "project.terminal.session.open"],
+      ["terminal:attach", "project.terminal.session.attach"],
+      ["terminal:input", "project.terminal.session.input"],
+      ["terminal:resize", "project.terminal.session.resize"],
+      ["terminal:detach", "project.terminal.session.detach"],
+      ["terminal:close", "project.terminal.session.close"],
+    ] as const
+  ).map(
+    ([operation, capability]) =>
+      [
+        `socket|server/src/terminal/terminalSocket.ts|${operation}`,
+        classified(
+          "project-owner",
+          "user-session",
+          capability,
+          "body-project",
+          terminalSocketEvidence,
+          terminalSocketEvidence,
+        ),
+      ] as const,
+  ),
 ]);
 
 /**
@@ -1669,6 +1697,14 @@ const bindingRules: ReadonlyArray<{
     scope: "resolved-artifact-project",
     binding: "indirect-verified",
     crossTenantEvidence: "static-source-only",
+  },
+  // Terminal events take an explicit projectId, verify the caller owns exactly
+  // that project, and look the session up by (authenticated user, that
+  // project). Executed against two users and two projects in the socket test.
+  {
+    source: "server/src/terminal/terminalSocket.ts",
+    binding: "indirect-verified",
+    crossTenantEvidence: "server/src/__tests__/terminal.socket.test.ts",
   },
   // game-generation.ts blueprint reads resolve the blueprint first and then
   // authorize against blueprint.project_id, which is the correct order.

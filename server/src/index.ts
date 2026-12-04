@@ -57,6 +57,7 @@ import {
 } from "./platform/storage/postgres";
 import { runMigrations } from "./platform/storage/postgres/migrationRunner";
 import { reconcileInterruptedGenerations } from "./platform/projects/GenerationRecovery";
+import { startTerminal } from "./terminal";
 const app: Express = express();
 const storageProvider = createStorageProvider();
 configureAuthService(storageProvider);
@@ -253,6 +254,16 @@ events.setStreamingHandler(streaming);
 new RealtimeServer(io, (projectId, userId) =>
   userId ? projectRepository.verifyOwnership(projectId, userId) : true,
 );
+
+// Interactive Claude Code terminal. Own namespace and own authentication that
+// is never skipped in development (see terminal/terminalSocket.ts); off unless
+// CLAUDE_TERMINAL_ENABLED=true.
+const terminalRuntime = startTerminal({
+  io,
+  validateToken: (token) => authService.validateToken(token),
+  verifyOwnership: (projectId, userId) =>
+    projectRepository.verifyOwnership(projectId, userId),
+});
 
 // Bridge pipeline lifecycle events to Socket.io so the existing Workspace UI (Socket.io-based) receives them.
 // This is a thin adapter only; it preserves the existing socket event names.
@@ -529,6 +540,8 @@ async function shutdown(signal: "SIGTERM" | "SIGINT"): Promise<void> {
   shuttingDown = true;
   console.log(`\n📴 ${signal} received, shutting down gracefully...`);
   executionCoordinator.shutdown();
+  // Kill every Claude Code pty before closing the server so none is orphaned.
+  terminalRuntime.shutdown();
   await new Promise<void>((resolve) => {
     httpServer.close(() => resolve());
   });
