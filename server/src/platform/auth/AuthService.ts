@@ -167,8 +167,18 @@ export class AuthService {
     const mutations: DurableMutation[] = [];
     let passwordValid = false;
     if (this.isLegacyHash(creds.passwordHash)) {
-      const sha256Hash = createHash("sha256").update(password).digest("hex");
-      passwordValid = sha256Hash === creds.passwordHash;
+      // AUTH-LEGACY-HASH-001. Accounts created before the bcrypt migration still
+      // carry an unsalted SHA-256 digest. It is checked here exactly once, only
+      // to prove the password, and is replaced by a cost-12 bcrypt hash in the
+      // same durable batch below, so a successful login removes the weak digest.
+      // New registrations never produce this format. The comparison is constant
+      // time; both buffers are 32 bytes because isLegacyHash() guarantees
+      // 64 hex characters.
+      const sha256Hash = createHash("sha256").update(password).digest();
+      passwordValid = timingSafeEqual(
+        sha256Hash,
+        Buffer.from(creds.passwordHash, "hex"),
+      );
       if (passwordValid) {
         mutations.push({
           operation: "set",
