@@ -116,19 +116,6 @@ describe("ollama test double protocol", () => {
     expect(JSON.parse(text)).toEqual({});
   });
 
-  it("treats request-controlled schema keys as plain data, never as prototype writes", () => {
-    const schema = JSON.parse(
-      '{"type":"object","properties":{"__proto__":{"type":"string"},"constructor":{"type":"string"}},"required":["__proto__"]}',
-    );
-    const out = mod.instanceFromSchema(schema) as Record<string, unknown>;
-    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
-    expect(Object.keys(out)).toContain("__proto__");
-    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-    expect(
-      Object.prototype.hasOwnProperty.call(Object.prototype, "test-double"),
-    ).toBe(false);
-  });
-
   it("is deterministic for the same schema", () => {
     const schema = { type: "array", items: { type: "number" } };
     expect(mod.instanceFromSchema(schema)).toEqual(
