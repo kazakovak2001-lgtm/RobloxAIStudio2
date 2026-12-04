@@ -10,6 +10,57 @@
       "env": {
         "ROBLOX_STUDIO_DESKTOP_PROJECT_DIR": "${CLAUDE_PROJECT_DIR:-.}"
       }
+    },
+    "AgentsRoom-Browser": {
+      "url": "http://127.0.0.1:65362/mcp/browser?AR_BROWSER_PROJECT_ID=proj-1796200062089-yge5hg",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    },
+    "AgentsRoom-Chrome": {
+      "url": "http://127.0.0.1:65362/mcp/chrome?AR_BROWSER_PROJECT_ID=proj-1796200062089-yge5hg",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    },
+    "AgentsRoom-Device": {
+      "url": "http://127.0.0.1:65362/mcp/device?AR_BROWSER_PROJECT_ID=proj-1796200062089-yge5hg",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    },
+    "AgentsRoom-Apps": {
+      "url": "http://127.0.0.1:65362/mcp/apps?AR_BROWSER_PROJECT_ID=proj-1796200062089-yge5hg",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    },
+    "AgentsRoom-MCP": {
+      "url": "http://127.0.0.1:65362/mcp/app?AR_PROJECT_ID=proj-1796200062089-yge5hg&AR_PROJECT_PATH=C%3A%5CUsers%5Cakaza%5CDownloads%5CRobloxAIStudio2",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      },
+      "timeout": 3600000
+    },
+    "AgentsRoom-Test-Runner": {
+      "url": "http://127.0.0.1:65362/mcp/test-runner?AR_BROWSER_PROJECT_ID=proj-1796200062089-yge5hg&AR_PROJECT_PATH=C%3A%5CUsers%5Cakaza%5CDownloads%5CRobloxAIStudio2",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      },
+      "timeout": 3600000
+    },
+    "AgentsRoom-QA-Tester": {
+      "url": "http://127.0.0.1:65362/mcp/qa-tester?AR_BROWSER_PROJECT_ID=proj-1796200062089-yge5hg",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
     }
   }
 }

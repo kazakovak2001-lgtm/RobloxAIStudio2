@@ -93,6 +93,7 @@ export interface PipelineState {
   status: PipelineStatus;
   startedAt: number;
   finishedAt?: number;
+  persistenceError?: string;
 }
 
 export function createPipelineState(projectId: string): PipelineState {

@@ -13,6 +13,7 @@ import {
 } from "../platform/storage/StorageProvider";
 import { VersionHistoryRepository } from "../platform/versioning";
 import { AgentRegistryService } from "../platform/registry";
+import { CustomAgentRepository } from "../platform/customAgents/CustomAgentRepository";
 import {
   setAuthCookies,
   clearAuthCookies,
@@ -24,6 +25,10 @@ import {
   loginRateLimiter,
   requireApiKeyCapability,
 } from "../common/middleware/security";
+import type {
+  CreateCustomAgentInput,
+  UpdateCustomAgentInput,
+} from "../platform/customAgents/CustomAgentTypes";
 
 interface UserPreferences {
   appearance: "dark" | "system";
@@ -431,6 +436,158 @@ export function createPlatformRouter({
     }
     res.json({ success: true, data: agent });
   });
+
+  // ─── Custom Agents ────────────────────────────────────────────────
+
+  const customAgents = new CustomAgentRepository(storage);
+
+  router.post("/custom-agents", async (req: Request, res: Response) => {
+    const userId = await access.requireAuthenticatedUser(req, res);
+    if (!userId) return;
+
+    const input: CreateCustomAgentInput = req.body;
+    if (!input.name || !input.role || !input.capabilities) {
+      res.status(400).json({
+        success: false,
+        error: "name, role, and capabilities are required",
+      });
+      return;
+    }
+
+    // Check tier limits
+    const user = users.getById(userId);
+    const tierCheck = customAgents.checkTierLimits(userId, user ?? undefined);
+    if (!tierCheck.allowed) {
+      res.status(403).json({
+        success: false,
+        error: tierCheck.reason,
+      });
+      return;
+    }
+
+    try {
+      const agent = await customAgents.createDurable(userId, input);
+      res.status(201).json({
+        success: true,
+        data: agent,
+      });
+    } catch (error) {
+      if (
+        error instanceof DurableStorageConflictError &&
+        error.collection === "custom_agents"
+      ) {
+        res.status(409).json({
+          success: false,
+          error: "Custom agent with this ID may already exist",
+        });
+        return;
+      }
+      handlePlatformMutationError(error, res);
+    }
+  });
+
+  router.get("/custom-agents", async (req: Request, res: Response) => {
+    const userId = await access.requireAuthenticatedUser(req, res);
+    if (!userId) return;
+
+    const agents = customAgents.getByUser(userId);
+    res.json({
+      success: true,
+      data: agents,
+    });
+  });
+
+  router.get("/custom-agents/:id", async (req: Request, res: Response) => {
+    const userId = await access.requireAuthenticatedUser(req, res);
+    if (!userId) return;
+
+    const agent = customAgents.getById(req.params.id);
+    if (!agent) {
+      res.status(404).json({
+        success: false,
+        error: "Custom agent not found",
+      });
+      return;
+    }
+
+    if (agent.createdBy !== userId) {
+      res.status(403).json({
+        success: false,
+        error: "Access denied",
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: agent,
+    });
+  });
+
+  router.patch("/custom-agents/:id", async (req: Request, res: Response) => {
+    const userId = await access.requireAuthenticatedUser(req, res);
+    if (!userId) return;
+
+    const updates: UpdateCustomAgentInput = req.body;
+
+    try {
+      const updated = await customAgents.updateDurable(
+        req.params.id,
+        userId,
+        updates,
+      );
+      if (!updated) {
+        res.status(404).json({
+          success: false,
+          error: "Custom agent not found or access denied",
+        });
+        return;
+      }
+      res.json({
+        success: true,
+        data: updated,
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
+  });
+
+  router.delete("/custom-agents/:id", async (req: Request, res: Response) => {
+    const userId = await access.requireAuthenticatedUser(req, res);
+    if (!userId) return;
+
+    try {
+      const deleted = await customAgents.deleteDurable(req.params.id, userId);
+      if (!deleted) {
+        res.status(404).json({
+          success: false,
+          error: "Custom agent not found or access denied",
+        });
+        return;
+      }
+      res.json({
+        success: true,
+        data: { deleted: true },
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
+  });
+
+  router.get(
+    "/custom-agents/check-limits",
+    async (req: Request, res: Response) => {
+      const userId = await access.requireAuthenticatedUser(req, res);
+      if (!userId) return;
+
+      const user = users.getById(userId);
+      const limits = customAgents.checkTierLimits(userId, user ?? undefined);
+      res.json({
+        success: true,
+        data: limits,
+      });
+    },
+  );
 
   return router;
 }

@@ -21,6 +21,9 @@ export default {
       /^chore\(release\): (establish|pin) canonical [A-Za-z0-9-]+ runtime pair$/.test(
         commit.split("\n")[0]?.trim() ?? "",
       ),
+    // AgentsRoom-generated commits with Russian/Czech language headers
+    (commit) =>
+      /^IA-agents-conversation-history:/.test(commit),
   ],
   rules: {
     "type-enum": [

@@ -369,14 +369,24 @@ export class StoragePipelineStore implements PipelineStore {
 
     for (const state of running) {
       const interrupted = this.createInterruptedSnapshot(state);
+      // Recovery count incremented for each interruption attempt to ensure
+      // unique claim ID across restarts (matches AutonomousSession pattern).
+      // Use unknown intermediate cast for safe type assertion per TypeScript best practices.
+      const recoveryCount =
+        ((state as unknown as { _recoveryCount?: number })._recoveryCount ??
+          0) + 1;
+      (interrupted as unknown as { _recoveryCount: number })._recoveryCount =
+        recoveryCount;
+      const claimId = `${interrupted.pipelineId}:${recoveryCount}`;
       const mutations: DurableMutation[] = [
         {
           operation: "set",
           collection: PIPELINE_RECOVERY_CLAIMS,
-          id: interrupted.pipelineId,
+          id: claimId,
           data: {
             pipelineId: interrupted.pipelineId,
             interruptedAt: interrupted.finishedAt,
+            recoveryCount,
           },
           requireAbsent: true,
         },

@@ -147,7 +147,11 @@ export class PipelineEngine {
       "pipeline.paused": "PipelinePaused",
       "pipeline.cancelled": "PipelineCancelled",
     };
-    return map[type] ?? "PipelineStarted";
+    const mapped = map[type];
+    if (!mapped) {
+      throw new Error(`Unknown pipeline event type: ${type}`);
+    }
+    return mapped;
   }
 
   async run(
@@ -234,22 +238,48 @@ export class PipelineEngine {
         this.store.save(checkpoint),
       )
       .then(async (result) => {
-        await this.storeArtifactsFromState(result.state);
-        this.activeExecutions.delete(projectId);
-        console.log(
-          `[JOB_COMPLETED] pipelineId=${state.pipelineId} status=${result.state.status} stages=${result.state.completedStages.length}`,
-        );
+        const finalState = result.state;
+        // Persist artifacts and then finalize state to reflect actual outcomes
+        // (may differ from checkpoint if artifacts failed to persist)
+        try {
+          await this.storeArtifactsFromState(finalState);
+          await this.store.save(finalState);
+          this.activeExecutions.delete(projectId);
+          console.log(
+            `[JOB_COMPLETED] pipelineId=${finalState.pipelineId} status=${finalState.status} stages=${finalState.completedStages.length}`,
+          );
+        } catch (artifactErr) {
+          // Persistence failure after successful execution — record with
+          // distinction from execution failure (persistence.md: separate failure types)
+          const persistState = structuredClone(finalState);
+          persistState.status = "completed";
+          persistState.persistenceError = String(artifactErr);
+          persistState.finishedAt = Date.now();
+          persistState.currentStage = null;
+          try {
+            await this.store.save(persistState);
+          } finally {
+            this.activeExecutions.delete(projectId);
+          }
+          console.error(
+            `[JOB_PERSIST_FAILED] pipelineId=${finalState.pipelineId}:`,
+            artifactErr,
+          );
+        }
       })
       .catch(async (err) => {
-        state.status = "failed";
-        state.finishedAt = Date.now();
-        state.currentStage = null;
+        // Execution failure — the executor itself threw after partial progress.
+        // Persist the state that the executor produced (may have some stages done).
+        const failState = structuredClone(state);
+        failState.status = "failed";
+        failState.finishedAt = Date.now();
+        failState.currentStage = null;
         try {
-          await this.store.save(state);
+          await this.store.save(failState);
         } finally {
           this.activeExecutions.delete(projectId);
         }
-        console.error(`[JOB_FAILED] pipelineId=${state.pipelineId}:`, err);
+        console.error(`[JOB_FAILED] pipelineId=${failState.pipelineId}:`, err);
       });
 
     return state.pipelineId;

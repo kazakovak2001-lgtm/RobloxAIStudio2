@@ -52,6 +52,7 @@ export const AGENT_CAPABILITIES = [
   "data-modeling",
   "debugging",
   "repository-review",
+  "custom_agent",
 ] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
