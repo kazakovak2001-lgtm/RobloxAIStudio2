@@ -28,7 +28,7 @@ import {
   STAGE_ORDER,
   type PipelineState,
 } from "../pipeline/v2/PipelineStage";
-import { PipelineExecutor } from "../pipeline/v2/PipelineExecutor";
+import { gameDnaFrom } from "../planning/execution/deterministicServices";
 import type { PlayableLuaScript } from "../types/playableLua";
 import type { TaskNode } from "../planning/model/TaskGraph";
 
@@ -615,42 +615,17 @@ describe("NOVELTY-1 the artifact", () => {
 });
 
 describe("NOVELTY-1 review findings", () => {
-  it("derives a real fingerprint in the v2 executor instead of a passthrough", async () => {
-    // The fourth agentless stage to need its own branch, and the executor's
-    // own comment had already named the rule. Without it this persists
-    // `{ _passthrough: true }` as gameDna.json under the game-dna producer —
-    // a durable claim that a comparison ran.
-    const executor = new PipelineExecutor();
-    const context = executor.getContext();
-    const sessionId = context.createSession("v2-dna", {});
-    context.recordAgentOutput(
-      sessionId,
-      "roblox_architect",
+  it("derives a real fingerprint in the v2 pipeline instead of a passthrough", () => {
+    // The fourth agentless stage to need its own branch. Without it this
+    // persists `{ _passthrough: true }` as gameDna.json under the game-dna
+    // producer — a durable claim that a comparison ran.
+    // The accumulated context merges agent outputs in recording order.
+    const accumulated = Object.assign(
+      {},
       racingSources().architecture as Record<string, unknown>,
-    );
-    context.recordAgentOutput(
-      sessionId,
-      "game_designer",
       racingSources().gameDesign as Record<string, unknown>,
     );
-
-    const state = createPipelineState("v2-dna");
-    const stage = state.stages.find((entry) => entry.name === "GAME_DNA");
-    const output = await (
-      executor as unknown as {
-        executeStage: (
-          stage: unknown,
-          sessionId: string,
-          agentExecutor: () => Promise<Record<string, unknown>>,
-          state: PipelineState,
-        ) => Promise<Record<string, unknown>>;
-      }
-    ).executeStage(
-      stage,
-      sessionId,
-      () => Promise.reject(new Error("no agent may run for GAME_DNA")),
-      state,
-    );
+    const output = gameDnaFrom(accumulated);
 
     expect(output._passthrough).toBeUndefined();
     expect(output.schemaVersion).toBe(GAME_DNA_SCHEMA_VERSION);

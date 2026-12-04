@@ -16,42 +16,6 @@
     {
       "sourceLayer": "domains",
       "targetLayer": "infrastructure",
-      "sourceDomain": "assembly",
-      "targetDomain": "socket",
-      "file": "server/src/assembly/AssemblyBuilder.ts",
-      "importPath": "../socket/streaming",
-      "milestone": "RUNTIME-2D"
-    },
-    {
-      "sourceLayer": "domains",
-      "targetLayer": "infrastructure",
-      "sourceDomain": "compiler",
-      "targetDomain": "socket",
-      "file": "server/src/compiler/CompilerAPI.ts",
-      "importPath": "../socket/streaming",
-      "milestone": "RUNTIME-2D"
-    },
-    {
-      "sourceLayer": "domains",
-      "targetLayer": "infrastructure",
-      "sourceDomain": "compiler",
-      "targetDomain": "socket",
-      "file": "server/src/compiler/CompilerContextManager.ts",
-      "importPath": "../socket/streaming",
-      "milestone": "RUNTIME-2D"
-    },
-    {
-      "sourceLayer": "domains",
-      "targetLayer": "infrastructure",
-      "sourceDomain": "compiler",
-      "targetDomain": "socket",
-      "file": "server/src/compiler/CompilerOrchestrator.ts",
-      "importPath": "../socket/streaming",
-      "milestone": "RUNTIME-2D"
-    },
-    {
-      "sourceLayer": "domains",
-      "targetLayer": "infrastructure",
       "sourceDomain": "generation",
       "targetDomain": "socket",
       "file": "server/src/generation/GenerationPipeline.ts",

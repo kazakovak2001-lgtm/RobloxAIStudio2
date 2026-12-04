@@ -62,6 +62,8 @@ async function runGeneration(
     null,
     registry,
     new ArtifactStore(),
+    undefined,
+    { provider: "ollama", model: "fixture-model" },
   );
 
   await service.createBlueprint(USER_ID, PROJECT_ID, blueprintInput());

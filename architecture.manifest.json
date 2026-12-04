@@ -13,8 +13,6 @@
         "agents",
         "ai",
         "artifacts",
-        "assembly",
-        "compiler",
         "domain",
         "economy",
         "evaluation",
@@ -80,10 +78,6 @@
       "path": "server/src/artifacts",
       "layer": "domains"
     },
-    "assembly": {
-      "path": "server/src/assembly",
-      "layer": "domains"
-    },
     "cloud": {
       "path": "server/src/cloud",
       "layer": "infrastructure"
@@ -95,10 +89,6 @@
     "contracts": {
       "path": "server/src/contracts",
       "layer": "shared"
-    },
-    "compiler": {
-      "path": "server/src/compiler",
-      "layer": "domains"
     },
     "core": {
       "path": "server/src/core",

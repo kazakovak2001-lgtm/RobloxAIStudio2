@@ -103,16 +103,14 @@ RobloxAiStudio-DevKit v1.0.0 is the first production release of the AI-powered R
 
 ### Environment Variables
 
-| Variable            | Required      | Description                                           |
-| ------------------- | ------------- | ----------------------------------------------------- |
-| `NODE_ENV`          | Yes           | Set to `production` for production deployment         |
-| `STORAGE_PROVIDER`  | Yes           | `postgres` for production, `inmemory` for development |
-| `DATABASE_URL`      | When postgres | PostgreSQL connection string                          |
-| `JWT_SECRET`        | Recommended   | Secret for token signing (auto-generated if not set)  |
-| `PORT`              | No            | Server port (default: 5000)                           |
-| `FRONTEND_URL`      | Recommended   | Frontend URL for CORS (default: localhost)            |
-| `OPENAI_API_KEY`    | Optional      | For AI provider access                                |
-| `ANTHROPIC_API_KEY` | Optional      | For AI provider access                                |
+| Variable           | Required      | Description                                           |
+| ------------------ | ------------- | ----------------------------------------------------- |
+| `NODE_ENV`         | Yes           | Set to `production` for production deployment         |
+| `STORAGE_PROVIDER` | Yes           | `postgres` for production, `inmemory` for development |
+| `DATABASE_URL`     | When postgres | PostgreSQL connection string                          |
+| `JWT_SECRET`       | Recommended   | Secret for token signing (auto-generated if not set)  |
+| `PORT`             | No            | Server port (default: 5000)                           |
+| `FRONTEND_URL`     | Recommended   | Frontend URL for CORS (default: localhost)            |
 
 ---
 

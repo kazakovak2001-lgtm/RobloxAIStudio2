@@ -34,7 +34,7 @@
     { "root": "server/src/jobs", "pattern": "(?:JobManager|JobQueue)\\.ts$" },
     {
       "root": "server/src/distributed",
-      "pattern": "(?:JobQueueManager|WorkerHealthMonitor|DistributedExecutionCoordinator)\\.ts$"
+      "pattern": "JobQueueManager\\.ts$"
     },
     {
       "root": "server/src/distributed/execution",
@@ -237,30 +237,6 @@
           "name": "queue/active/completed",
           "classification": "intentionally-ephemeral",
           "source": "current compatibility queue is process-local; a durable follow-up is required before restart-safe queue claims"
-        }
-      ]
-    },
-    {
-      "path": "server/src/distributed/WorkerHealthMonitor.ts",
-      "owner": "distributed",
-      "productionStatus": "production-wired",
-      "states": [
-        {
-          "name": "workers",
-          "classification": "restart-reconstructible",
-          "source": "worker heartbeat"
-        }
-      ]
-    },
-    {
-      "path": "server/src/distributed/DistributedExecutionCoordinator.ts",
-      "owner": "distributed",
-      "productionStatus": "compatibility-facade",
-      "states": [
-        {
-          "name": "coordinator runtime",
-          "classification": "restart-reconstructible",
-          "source": "worker registration and queues"
         }
       ]
     },

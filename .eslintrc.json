@@ -38,8 +38,7 @@
         "server/src/world/**/*.ts",
         "server/src/lifecycle/**/*.ts",
         "server/src/artifacts/**/*.ts",
-        "server/src/export/**/*.ts",
-        "server/src/compiler/**/*.ts"
+        "server/src/export/**/*.ts"
       ],
       "rules": {
         "no-restricted-imports": [

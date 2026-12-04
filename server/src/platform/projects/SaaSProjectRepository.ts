@@ -66,7 +66,17 @@ export class SaaSProjectRepository {
       description,
       initial,
     );
-    await this.storage.setDurable(this.collection, project.id, project);
+    // requireAbsent: a project id collision with another tenant's record must
+    // fail closed, never overwrite it.
+    await this.storage.applyDurableBatch([
+      {
+        operation: "set",
+        collection: this.collection,
+        id: project.id,
+        data: project,
+        requireAbsent: true,
+      },
+    ]);
     return project;
   }
 

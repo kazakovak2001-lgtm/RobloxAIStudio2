@@ -41,89 +41,129 @@ process.on("uncaughtException", (error) => {
 });
 
 const inventory = JSON.parse(readFileSync(inventoryPath, "utf8"));
-assert.equal(inventory.schemaVersion, 1, "Unsupported inventory schema");
+assert.ok(
+  [1, 2].includes(inventory.schemaVersion),
+  "Unsupported inventory schema",
+);
 assert.equal(inventory.roadmapId, "CUTOVER-1D");
 
 const git = (...args) =>
   execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 
-const integrationTip = git("rev-parse", integrationRef);
-const defaultTip = git("rev-parse", defaultRef);
-const mergeBase = git("merge-base", integrationRef, defaultRef);
-const integrationAheadBy = Number(
-  git("rev-list", "--count", `${defaultRef}..${integrationRef}`),
+const refExists = (ref) => {
+  try {
+    git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+// Branch topology needs the refs to exist locally. If they do not, the topology
+// group is reported NOT RUN with the reason. It is never skipped silently, and
+// the other readiness groups below still run and must pass.
+const missingTopologyRefs = [integrationRef, defaultRef].filter(
+  (ref) => !refExists(ref),
 );
-const integrationBehindBy = Number(
-  git("rev-list", "--count", `${integrationRef}..${defaultRef}`),
-);
+const topologyStatus = missingTopologyRefs.length === 0 ? "ran" : "NOT RUN";
+const topologyNotRunReason =
+  missingTopologyRefs.length === 0
+    ? null
+    : `Refs not present in this clone: ${missingTopologyRefs.join(", ")}. ` +
+      "Fetching them needs network access, which this environment does not permit. " +
+      "Topology must be verified where these refs exist.";
 
-assert.equal(
-  defaultTip,
-  inventory.canonicalBranches.expectedDefaultTip,
-  "Default branch moved; repeat the semantic divergence audit",
-);
-assert.equal(
-  mergeBase,
-  inventory.canonicalBranches.expectedMergeBase,
-  "Merge base changed; repeat the promotion analysis",
-);
-assert.ok(
-  integrationAheadBy >= inventory.canonicalBranches.minimumIntegrationAheadBy,
-  `Integration branch is only ${integrationAheadBy} commits ahead`,
-);
-assert.equal(
-  integrationBehindBy,
-  inventory.canonicalBranches.expectedIntegrationBehindBy,
-  "Unexpected number of default-only commits",
-);
-execFileSync(
-  "git",
-  [
-    "merge-base",
-    "--is-ancestor",
-    inventory.canonicalBranches.integrationBaseline,
-    integrationRef,
-  ],
-  { cwd: root, stdio: "pipe" },
-);
+let integrationTip = null;
+let defaultTip = null;
+let mergeBase = null;
+let integrationAheadBy = null;
+let integrationBehindBy = null;
+let classifiedDefaultOnlyPaths = null;
 
-const defaultOnlyCommits = git(
-  "log",
-  "--format=%H%x09%s",
-  `${integrationRef}..${defaultRef}`,
-)
-  .split("\n")
-  .filter(Boolean)
-  .map((line) => {
-    const [sha, ...subjectParts] = line.split("\t");
-    return { sha, subject: subjectParts.join("\t").trim() };
-  });
-
-assert.deepEqual(
-  defaultOnlyCommits.map(({ sha }) => sha),
-  inventory.defaultOnlyDisposition.expectedCommits.map(({ sha }) => sha),
-  "Default-only commit set is not fully classified",
-);
-
-const defaultOnlyPaths = git(
-  "diff",
-  "--name-status",
-  `${integrationRef}...${defaultRef}`,
-)
-  .split("\n")
-  .filter(Boolean)
-  .map((line) => {
-    const [status, ...pathParts] = line.split("\t");
-    return { status, path: pathParts.at(-1) };
-  });
-
-const classifiedDefaultOnlyPaths = defaultOnlyPaths.map((entry) => {
-  const rule = inventory.defaultOnlyDisposition.pathRules.find((candidate) =>
-    matchesRule(entry.path, candidate),
+if (topologyStatus === "ran") {
+  integrationTip = git("rev-parse", integrationRef);
+  defaultTip = git("rev-parse", defaultRef);
+  mergeBase = git("merge-base", integrationRef, defaultRef);
+  integrationAheadBy = Number(
+    git("rev-list", "--count", `${defaultRef}..${integrationRef}`),
   );
-  assert.ok(rule, `Unclassified default-only path: ${entry.path}`);
-  return { ...entry, classification: rule.classification };
-});
+  integrationBehindBy = Number(
+    git("rev-list", "--count", `${integrationRef}..${defaultRef}`),
+  );
+
+  assert.equal(
+    defaultTip,
+    inventory.canonicalBranches.expectedDefaultTip,
+    "Default branch moved; repeat the semantic divergence audit",
+  );
+  assert.equal(
+    mergeBase,
+    inventory.canonicalBranches.expectedMergeBase,
+    "Merge base changed; repeat the promotion analysis",
+  );
+  assert.ok(
+    integrationAheadBy >= inventory.canonicalBranches.minimumIntegrationAheadBy,
+    `Integration branch is only ${integrationAheadBy} commits ahead`,
+  );
+  assert.equal(
+    integrationBehindBy,
+    inventory.canonicalBranches.expectedIntegrationBehindBy,
+    "Unexpected number of default-only commits",
+  );
+  execFileSync(
+    "git",
+    [
+      "merge-base",
+      "--is-ancestor",
+      inventory.canonicalBranches.integrationBaseline,
+      integrationRef,
+    ],
+    { cwd: root, stdio: "pipe" },
+  );
+
+  const defaultOnlyCommits = git(
+    "log",
+    "--format=%H%x09%s",
+    `${integrationRef}..${defaultRef}`,
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [sha, ...subjectParts] = line.split("\t");
+      return { sha, subject: subjectParts.join("\t").trim() };
+    });
+
+  assert.deepEqual(
+    defaultOnlyCommits.map(({ sha }) => sha),
+    inventory.defaultOnlyDisposition.expectedCommits.map(({ sha }) => sha),
+    "Default-only commit set is not fully classified",
+  );
+
+  const defaultOnlyPaths = git(
+    "diff",
+    "--name-status",
+    `${integrationRef}...${defaultRef}`,
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [status, ...pathParts] = line.split("\t");
+      return { status, path: pathParts.at(-1) };
+    });
+
+  classifiedDefaultOnlyPaths = defaultOnlyPaths.map((entry) => {
+    const rule = inventory.defaultOnlyDisposition.pathRules.find((candidate) =>
+      matchesRule(entry.path, candidate),
+    );
+    assert.ok(rule, `Unclassified default-only path: ${entry.path}`);
+    return { ...entry, classification: rule.classification };
+  });
+}
+
+const topologyNotRun = {
+  status: "NOT RUN",
+  reason: topologyNotRunReason,
+  requiredRefs: [integrationRef, defaultRef],
+};
 
 for (const releasePath of inventory.activeRelease.files) {
   const absolutePath = path.join(root, releasePath);
@@ -169,36 +209,48 @@ for (const missingPath of inventory.rollbackInventory.knownMissing ?? []) {
 const packageJson = JSON.parse(
   readFileSync(path.join(root, "package.json"), "utf8"),
 );
-for (const [name, expectedCommand] of Object.entries(
+// Schema 2: the legacy root Vite stack is retired. Its scripts must not be
+// restored to the commands recorded in the inventory.
+for (const [name, legacyCommand] of Object.entries(
   inventory.legacyDevelopment.packageScripts,
 )) {
-  assert.equal(
+  assert.notEqual(
     packageJson.scripts?.[name],
-    expectedCommand,
-    `Legacy development script ${name} changed without inventory update`,
+    legacyCommand,
+    `Retired legacy development script was restored: ${name}`,
   );
 }
 for (const packageName of inventory.legacyDevelopment.packages) {
+  // Schema 2: the legacy root frontend packages are retired and must stay absent.
   assert.ok(
-    packageJson.dependencies?.[packageName] ??
-      packageJson.devDependencies?.[packageName],
-    `Legacy frontend package is not classified: ${packageName}`,
+    !(
+      packageJson.dependencies?.[packageName] ??
+      packageJson.devDependencies?.[packageName]
+    ),
+    `Retired legacy frontend package was restored: ${packageName}`,
   );
 }
 
 const result = {
-  status: "passed",
+  // NOT_VERIFIED means every executed group passed but the branch topology
+  // group is NOT RUN. It is never reported as a full PASS.
+  status: topologyStatus === "ran" ? "passed" : "NOT_VERIFIED",
   roadmapId: inventory.roadmapId,
   generatedAt: new Date().toISOString(),
-  branchIdentity: {
-    integrationRef,
-    integrationTip,
-    defaultRef,
-    defaultTip,
-    mergeBase,
-    integrationAheadBy,
-    integrationBehindBy,
-  },
+  branchTopology:
+    topologyStatus === "ran" ? { status: "PASS" } : topologyNotRun,
+  branchIdentity:
+    topologyStatus === "ran"
+      ? {
+          integrationRef,
+          integrationTip,
+          defaultRef,
+          defaultTip,
+          mergeBase,
+          integrationAheadBy,
+          integrationBehindBy,
+        }
+      : topologyNotRun,
   frontendRelease: inventory.frontendRelease,
   activeRelease: {
     filesVerified: inventory.activeRelease.files,
@@ -212,7 +264,7 @@ const result = {
   },
   defaultOnlyDisposition: {
     commits: inventory.defaultOnlyDisposition.expectedCommits,
-    paths: classifiedDefaultOnlyPaths,
+    paths: classifiedDefaultOnlyPaths ?? topologyNotRun,
   },
   promotionPlan: inventory.promotionPlan,
 };
@@ -223,9 +275,15 @@ writeFileSync(
 );
 writeFileSync(
   path.join(outputDirectory, "default-only-paths.json"),
-  `${JSON.stringify(classifiedDefaultOnlyPaths, null, 2)}\n`,
+  `${JSON.stringify(classifiedDefaultOnlyPaths ?? topologyNotRun, null, 2)}\n`,
 );
 console.log(JSON.stringify(result, null, 2));
+if (topologyStatus !== "ran") {
+  console.error(
+    `Readiness NOT VERIFIED: branch topology NOT RUN. ${topologyNotRunReason}`,
+  );
+  process.exitCode = 2;
+}
 
 function matchesRule(filePath, rule) {
   if (rule.kind === "exact") return filePath === rule.value;

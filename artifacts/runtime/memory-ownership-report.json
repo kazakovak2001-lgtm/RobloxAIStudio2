@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "generatedAt": "2026-12-02T19:27:31.002Z",
+  "registryPath": "config/runtime/runtime-ownership.json",
+  "policy": {
+    "durableProductStateOwner": null,
+    "statement": "No registered memory runtime owns durable product state. Current memory systems are execution-scoped or process-local and all are restart-volatile."
+  },
+  "counts": {
+    "memoryEntries": 4,
+    "executionLifecycle": 2,
+    "processLifecycle": 2,
+    "restartVolatile": 4,
+    "durable": 0
+  },
+  "profiles": [
+    {
+      "id": "memory-execution-registry",
+      "capability": "execution-memory",
+      "path": "server/src/memory/MemoryRegistry.ts",
+      "classification": "bounded-adapter",
+      "productionUse": "adapter-only",
+      "lifecycle": "execution",
+      "durability": "restart-volatile",
+      "bounds": "The default maxHistory is 10 retained inspection entries after explicit evictions; active executions have no hard cap, and each evict call removes at most one oldest non-current entry."
+    },
+    {
+      "id": "memory-agent-bridge",
+      "capability": "agent-memory",
+      "path": "server/src/memory/agents/AgentMemoryBridge.ts",
+      "classification": "bounded-adapter",
+      "productionUse": "adapter-only",
+      "lifecycle": "execution",
+      "durability": "restart-volatile",
+      "bounds": "Owns no collection; default retrieval delegates to MemoryEngine with a limit of 5 recent entries and 5 semantic matches."
+    },
+    {
+      "id": "memory-engine",
+      "capability": "long-term-memory",
+      "path": "server/src/memory/core/MemoryEngine.ts",
+      "classification": "bounded-adapter",
+      "productionUse": "adapter-only",
+      "lifecycle": "process",
+      "durability": "restart-volatile",
+      "bounds": "The default MemoryStore retains at most 1,000 entries and the default SemanticRetriever indexes at most 500 documents per MemoryEngine instance."
+    },
+    {
+      "id": "knowledge-memory-manager",
+      "capability": "project-knowledge-memory",
+      "path": "server/src/memory/knowledge/MemoryManager.ts",
+      "classification": "preview",
+      "productionUse": "preview-internal",
+      "lifecycle": "process",
+      "durability": "restart-volatile",
+      "bounds": "Retains at most 5,000 entries per manager instance and evicts the least recently updated entries when the limit is exceeded."
+    }
+  ],
+  "errors": []
+}

@@ -6,7 +6,7 @@
  * Validates consistency across executions and resolves partial failures.
  */
 
-import type { JobResult } from "./CompilerWorkerNode";
+import type { JobResult } from "./JobResult";
 
 export interface AggregatedResult {
   projectId: string;

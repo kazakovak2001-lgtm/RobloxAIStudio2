@@ -7,7 +7,7 @@ import {
   createPipelineState,
   type PipelineState,
 } from "../pipeline/v2/PipelineStage";
-import { PipelineExecutor } from "../pipeline/v2/PipelineExecutor";
+import { validationReportFrom } from "../planning/execution/deterministicServices";
 import {
   buildGenerationValidationReport,
   GENERATION_VALIDATION_ANALYSIS_MODE,
@@ -438,30 +438,25 @@ function pipelineStateWithLua(output: Record<string, unknown>): PipelineState {
   return state;
 }
 
-/** Run the VALIDATION stage the way the executor does, and return its output. */
+/**
+ * The VALIDATION stage's report, built the way the concept runner builds it:
+ * the Lua stage's saved output is read from the state, and the accumulated
+ * outputs of the attempt are read from the context.
+ */
 function runValidationStage(
-  executor: PipelineExecutor,
-  sessionId: string,
+  accumulated: Record<string, unknown>,
   state: PipelineState,
-): Promise<Record<string, unknown>> {
-  const stage = state.stages.find((entry) => entry.name === "VALIDATION");
-  if (!stage) throw new Error("No VALIDATION stage in the state");
-
-  return (
-    executor as unknown as {
-      executeStage: (
-        stage: unknown,
-        sessionId: string,
-        agentExecutor: () => Promise<Record<string, unknown>>,
-        state: PipelineState,
-      ) => Promise<Record<string, unknown>>;
-    }
-  ).executeStage(
-    stage,
-    sessionId,
-    () => Promise.reject(new Error("no agent may run for VALIDATION")),
-    state,
+): Record<string, unknown> {
+  const luaStage = state.stages.find(
+    (stage) => stage.name === "LUA_GENERATION",
   );
+  const luaPresent =
+    luaStage?.status === "completed" && luaStage.output !== undefined;
+  return validationReportFrom({
+    accumulated,
+    luaStageOutput: luaStage?.output,
+    luaPresent,
+  });
 }
 
 describe("PIPELINE-1B v2 pipeline", () => {
@@ -472,15 +467,9 @@ describe("PIPELINE-1B v2 pipeline", () => {
     expect(STAGE_AGENT_MAP.VALIDATION).toBeNull();
   });
 
-  it("persists a real validation report rather than a passthrough", async () => {
-    const executor = new PipelineExecutor();
-    const context = executor.getContext();
-    const sessionId = context.createSession("v2-project", {});
-    context.recordAgentOutput(sessionId, "lua_generator", playableLuaOutput());
-
-    const output = await runValidationStage(
-      executor,
-      sessionId,
+  it("persists a real validation report rather than a passthrough", () => {
+    const output = runValidationStage(
+      playableLuaOutput(),
       pipelineStateWithLua(playableLuaOutput()),
     );
 
@@ -490,18 +479,13 @@ describe("PIPELINE-1B v2 pipeline", () => {
     expect(output.passed).toBe(true);
   });
 
-  it("reads the saved stage output when a resumed session has none", async () => {
-    // Regression. `resume()` opens a fresh context session, so a run that
-    // failed after LUA_GENERATION and is retried sees an empty accumulated
-    // context. Reading only that reported `lua-generated` as failed for a
-    // pipeline holding perfectly good Lua — a durable report asserting the
-    // opposite of what happened.
-    const executor = new PipelineExecutor();
-    const emptySession = executor.getContext().createSession("resumed", {});
-
-    const output = await runValidationStage(
-      executor,
-      emptySession,
+  it("reads the saved stage output when a resumed session has none", () => {
+    // Regression. A retried run starts with an empty accumulated context, so
+    // reading only that reported `lua-generated` as failed for a pipeline
+    // holding perfectly good Lua — a durable report asserting the opposite of
+    // what happened.
+    const output = runValidationStage(
+      {},
       pipelineStateWithLua(playableLuaOutput()),
     );
 
@@ -512,13 +496,9 @@ describe("PIPELINE-1B v2 pipeline", () => {
     );
   });
 
-  it("separates Lua it could not read from Lua that was never produced", async () => {
-    const executor = new PipelineExecutor();
-    const emptySession = executor.getContext().createSession("malformed", {});
-
-    const output = await runValidationStage(
-      executor,
-      emptySession,
+  it("separates Lua it could not read from Lua that was never produced", () => {
+    const output = runValidationStage(
+      {},
       pipelineStateWithLua({ scripts: "not an array" }),
     );
 

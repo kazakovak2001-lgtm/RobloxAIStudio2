@@ -74,6 +74,8 @@ async function harness() {
     undefined,
     new AgentRegistry(),
     new ArtifactStore(),
+    undefined,
+    { provider: "ollama", model: "fixture-model" },
   );
   const studioManager = {
     activateProjectExecution: () => undefined,

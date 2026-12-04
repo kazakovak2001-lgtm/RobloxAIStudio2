@@ -115,7 +115,7 @@ export const DETERMINISTIC_PRODUCERS: Readonly<Record<string, number>> = {
   /** `StudioIntegrationManager` adapting a legacy package into artifacts. */
   "legacy-package-adapter": 1,
   /**
-   * A stage the v2 `PipelineExecutor` passes through without an agent and
+   * A stage the v2 pipeline passes through without an agent and
    * without deriving anything — `REQUEST` and `EXPORT`.
    */
   "pipeline-stage-passthrough": 1,

@@ -12,13 +12,60 @@ import { AgentEvaluator } from "../../evaluation/agents/AgentEvaluator";
 import { ExecutionTracer } from "../../core/observability/ExecutionTracer";
 import { AgentDecisionEngine } from "../../core/agents/AgentDecisionEngine";
 import type { PipelineEventPublisher } from "../../types/pipeline-events";
+import { runWithExecutionSignal } from "../../core/runtime/executionSignal";
 
 export interface ExecutionOptions {
   projectId?: string;
   parallel?: boolean; // allow parallel execution of independent nodes
   stopOnFailure?: boolean;
   maxRetries?: number;
+  /**
+   * Stage 3A. Nodes that already completed in an earlier run, keyed by node id
+   * with the output that run recorded. Each is marked done before execution
+   * starts, so its agent is never called again and its output feeds its
+   * dependents. A node id that is not in the graph is refused, not ignored.
+   */
+  completedNodes?: ReadonlyMap<string, Record<string, unknown>>;
+  /**
+   * Stage 3A-4. Consulted before each node starts. `pause` stops the run
+   * with unreached nodes still `pending` (resumable). `cancel` marks them
+   * skipped with the reason and stops. Absent means `run`.
+   */
+  boundary?: () => "run" | "pause" | "cancel";
+  /**
+   * Stage 3A-4B. When aborted, the run stops at the next boundary as cancel.
+   * The signal does not interrupt a node that is already running: the agent
+   * contract takes no signal yet, so cancel takes effect after that node.
+   */
+  signal?: AbortSignal;
+  /**
+   * Stage 3A-4E. Per-run agent policy. Defaults keep canonical generation
+   * unchanged. A run that must not read memory or switch agents (the concept
+   * pipeline, which never did either) sets both to false.
+   */
+  memory?: boolean;
+  adaptiveSelection?: boolean;
+  /**
+   * Stage 3A-4. Awaited after each node completes, before the next node
+   * starts. The caller persists the checkpoint here; a rejected write fails the
+   * run rather than being ignored.
+   */
+  onNodeCompleted?: (
+    nodeId: string,
+    output: Record<string, unknown>,
+  ) => Promise<void>;
+  /**
+   * Stage 3A. Runs nodes whose kind is `service`. Such a node names a
+   * deterministic service, not an agent. A service node with no executor here
+   * fails closed rather than running without one.
+   */
+  serviceExecutor?: ServiceExecutorFn;
 }
+
+export type ServiceExecutorFn = (
+  serviceId: string,
+  input: Record<string, unknown>,
+) => Promise<Record<string, unknown>> | Record<string, unknown>;
 
 /**
  * SEC-PLAN-RETRY-CEILING-001. `maxRetries` reaches here straight from the
@@ -44,6 +91,13 @@ export interface PlanExecutionResult {
   skippedNodes: number;
   totalDurationMs: number;
   outputs: Record<string, unknown>;
+  /**
+   * Stage 3A-4. Why the run stopped before every node finished, when a
+   * boundary decision stopped it. Absent for a run that ran to its end.
+   * A paused run leaves its unreached nodes `pending`, so a later call with
+   * `completedNodes` continues it without re-running finished work.
+   */
+  stopReason?: "paused" | "cancelled";
 }
 
 /**
@@ -150,6 +204,21 @@ export class PlanExecutor {
       return failResult;
     }
 
+    // Stage 3A. Restore nodes completed by an earlier run before scheduling.
+    if (options.completedNodes) {
+      this.applyCompletedNodes(graph, options.completedNodes);
+    }
+
+    // Stage 3A-4C. Make the run's signal visible to every agent call made
+    // for its nodes, so an abort reaches the LLM request. Propagation only:
+    // the signal is the run's existing AbortSignal.
+    const runAgent: typeof agentExecutor = options.signal
+      ? (agentType, input) =>
+          runWithExecutionSignal(options.signal, () =>
+            agentExecutor(agentType, input),
+          )
+      : agentExecutor;
+
     // Execute until no more ready nodes
     while (!graph.isComplete()) {
       const readyNodes = graph.getReadyNodes();
@@ -164,14 +233,42 @@ export class PlanExecutor {
 
       // Execute ready nodes (sequentially for now; parallel support is structural)
       for (const node of readyNodes) {
+        const boundary = options.signal?.aborted
+          ? "cancel"
+          : (options.boundary?.() ?? "run");
+        if (boundary !== "run") {
+          return this.stopAtBoundary(planId, graph, boundary, totalStart);
+        }
+
         await this.executeNode(
           planId,
           node,
           graph,
-          agentExecutor,
+          runAgent,
           projectId,
           maxRetries,
+          options.serviceExecutor,
+          {
+            memory: options.memory !== false,
+            adaptiveSelection: options.adaptiveSelection !== false,
+          },
         );
+
+        if (node.status === "done" && options.onNodeCompleted) {
+          await options.onNodeCompleted(node.id, node.output ?? {});
+        }
+
+        // Stage 3A-4C. An abort during this node means it did not complete.
+        // It is recorded as failed (never done), so no false completion is
+        // reported; the next boundary stops the run.
+        // An interrupted node is a cancel, not a failure: stop as cancelled
+        // before the stopOnFailure check can report it as a failed run.
+        if (options.signal?.aborted && node.status !== "done") {
+          if (node.status !== "failed") {
+            graph.markFailed(node.id, "Cancelled while running", 0);
+          }
+          return this.stopAtBoundary(planId, graph, "cancel", totalStart);
+        }
 
         if (stopOnFailure && node.status === "failed") {
           console.log(
@@ -201,6 +298,10 @@ export class PlanExecutor {
           return failResult;
         }
       }
+    }
+
+    if (options.signal?.aborted) {
+      return this.stopAtBoundary(planId, graph, "cancel", totalStart);
     }
 
     const result = this.buildResult(planId, graph, Date.now() - totalStart);
@@ -249,7 +350,21 @@ export class PlanExecutor {
     ) => Promise<Record<string, unknown>>,
     projectId?: string,
     maxRetries = 1,
+    serviceExecutor?: ServiceExecutorFn,
+    policy: { memory: boolean; adaptiveSelection: boolean } = {
+      memory: true,
+      adaptiveSelection: true,
+    },
   ): Promise<void> {
+    if (node.kind === "service") {
+      return this.executeServiceNode(
+        pipelineId,
+        node,
+        graph,
+        serviceExecutor,
+        projectId,
+      );
+    }
     graph.markRunning(node.id);
     const start = Date.now();
 
@@ -264,44 +379,49 @@ export class PlanExecutor {
     };
 
     // Memory injection: retrieve relevant memory for this agent
-    try {
-      const memory = await this.memoryBridge.retrieveForAgent(
-        node.agent,
-        input,
-        projectId,
-      );
-      if (Object.keys(memory.merged).length > 0) {
-        input = { ...input, _memory: memory.merged };
-        // Trace: memory injected
-        this.tracer.traceMemoryInjection(
-          node.id,
-          node.id,
+    if (policy.memory)
+      try {
+        const memory = await this.memoryBridge.retrieveForAgent(
           node.agent,
-          memory.merged,
+          input,
+          projectId,
         );
+        if (Object.keys(memory.merged).length > 0) {
+          input = { ...input, _memory: memory.merged };
+          // Trace: memory injected
+          this.tracer.traceMemoryInjection(
+            node.id,
+            node.id,
+            node.agent,
+            memory.merged,
+          );
+        }
+      } catch {
+        /* non-blocking */
       }
-    } catch {
-      /* non-blocking */
-    }
 
     // Execute with retry + adaptive agent selection
     let attempts = 0;
     let activeAgent = node.agent;
 
     // Adaptive agent selection (non-breaking: falls back to assigned agent)
-    try {
-      const allAgents = graph.getAllNodes().map((n) => n.agent);
-      const uniqueAgents = [...new Set(allAgents)];
-      const selection = this.decisionEngine.selectAgent({
-        taskType: node.type,
-        assignedAgent: node.agent,
-        availableAgents: uniqueAgents,
-        contextKeys: Object.keys(input).slice(0, 10),
-      });
-      activeAgent = selection.selectedAgent;
-    } catch {
-      /* Decision engine errors are non-blocking — use assigned agent */
-    }
+    if (policy.adaptiveSelection)
+      try {
+        const allAgents = graph
+          .getAllNodes()
+          .filter((n) => n.kind !== "service")
+          .map((n) => n.agent);
+        const uniqueAgents = [...new Set(allAgents)];
+        const selection = this.decisionEngine.selectAgent({
+          taskType: node.type,
+          assignedAgent: node.agent,
+          availableAgents: uniqueAgents,
+          contextKeys: Object.keys(input).slice(0, 10),
+        });
+        activeAgent = selection.selectedAgent;
+      } catch {
+        /* Decision engine errors are non-blocking — use assigned agent */
+      }
 
     while (attempts < maxRetries) {
       attempts++;
@@ -412,7 +532,10 @@ export class PlanExecutor {
 
         // Attempt adaptive fallback before exhausting retries
         if (attempts < maxRetries) {
-          const allAgents = graph.getAllNodes().map((n) => n.agent);
+          const allAgents = graph
+            .getAllNodes()
+            .filter((n) => n.kind !== "service")
+            .map((n) => n.agent);
           const uniqueAgents = [...new Set(allAgents)];
           const fallback = this.decisionEngine.requestFallback({
             nodeId: node.id,
@@ -461,6 +584,30 @@ export class PlanExecutor {
     }
   }
 
+  /**
+   * Stage 3A-4. Stop at a boundary. Pause leaves nodes pending so the run can
+   * resume; cancel marks each unreached node skipped with the reason.
+   */
+  private stopAtBoundary(
+    planId: string,
+    graph: TaskGraph,
+    decision: "pause" | "cancel",
+    totalStart: number,
+  ): PlanExecutionResult {
+    if (decision === "cancel") {
+      for (const node of graph.getAllNodes()) {
+        if (node.status === "pending" || node.status === "ready") {
+          graph.markSkipped(node.id, "Cancelled before execution");
+        }
+      }
+    }
+    const result = this.buildResult(planId, graph, Date.now() - totalStart);
+    return {
+      ...result,
+      stopReason: decision === "pause" ? "paused" : "cancelled",
+    };
+  }
+
   private buildResult(
     planId: string,
     graph: TaskGraph,
@@ -477,6 +624,76 @@ export class PlanExecutor {
       totalDurationMs,
       outputs: graph.getAccumulatedOutputs(),
     };
+  }
+
+  /**
+   * Stage 3A. Runs one deterministic service node once. No agent, memory,
+   * LLM evaluation or adaptive selection applies. Its output feeds dependents
+   * the same way an agent's output does.
+   */
+  private async executeServiceNode(
+    pipelineId: string,
+    node: TaskNode,
+    graph: TaskGraph,
+    serviceExecutor: ServiceExecutorFn | undefined,
+    projectId?: string,
+  ): Promise<void> {
+    graph.markRunning(node.id);
+    const start = Date.now();
+    await this.emitStepStarted(pipelineId, node.id, node.agent, projectId);
+    try {
+      if (!serviceExecutor) {
+        throw new Error(
+          `service node "${node.id}" (${node.agent}) has no service executor; refusing to run it without one`,
+        );
+      }
+      const input = { ...node.input, ...graph.getAccumulatedOutputs() };
+      const output = await serviceExecutor(node.agent, input);
+      if (output._failed === true) {
+        throw new Error(
+          typeof output._error === "string"
+            ? output._error
+            : `${node.agent} service failed`,
+        );
+      }
+      graph.markDone(node.id, output, Date.now() - start);
+      await this.emitStepCompleted(
+        pipelineId,
+        node.id,
+        node.agent,
+        output,
+        projectId,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      graph.markFailed(node.id, message, Date.now() - start);
+      await this.emitStepFailed(
+        pipelineId,
+        node.id,
+        node.agent,
+        message,
+        projectId,
+      );
+    }
+  }
+
+  /**
+   * Stage 3A. Mark already-completed nodes as done with their recorded output.
+   * Refuses an unknown node id, because a stale or foreign id would otherwise
+   * skip nothing and hide the mismatch.
+   */
+  private applyCompletedNodes(
+    graph: TaskGraph,
+    completed: ReadonlyMap<string, Record<string, unknown>>,
+  ): void {
+    for (const [nodeId, output] of completed) {
+      if (!graph.getNode(nodeId)) {
+        throw new Error(
+          `completedNodes names node "${nodeId}", which is not in the plan`,
+        );
+      }
+      graph.markDone(nodeId, output, 0);
+    }
   }
 
   private async emitPipelineStarted(

@@ -91,22 +91,23 @@ describe("F7 release compose requires an LLM provider", () => {
     );
   });
 
-  // Every credential LLMProviderFactory resolves from; a key the compose file
-  // does not forward can never satisfy REQUIRE_LLM_PROVIDER.
-  const factoryCredentials = [
+  // Ollama-only (owner decision, 2026-12-02): the factory reads only these
+  // endpoint settings. A key the compose file does not forward can never
+  // satisfy REQUIRE_LLM_PROVIDER, and no cloud key is forwarded at all.
+  const factoryCredentials = ["OLLAMA_URL", "OLLAMA_BASE_URL"];
+  const cloudCredentials = [
     "OPENAI_API_KEY",
     "ANTHROPIC_API_KEY",
+    "GOOGLE_API_KEY",
     "GEMINI_API_KEY",
     "OPENROUTER_API_KEY",
     "GROQ_API_KEY",
-    "OLLAMA_URL",
-    "OLLAMA_BASE_URL",
   ];
 
   it.each([
     "deploy/docker-compose.backend.yml",
     "deploy/docker-compose.release.yml",
-  ])("%s forwards every credential the provider factory reads", (file) => {
+  ])("%s forwards the Ollama endpoint the provider factory reads", (file) => {
     const factorySource = readFileSync(
       resolve(root, "server/src/providers/providerFactory.ts"),
       "utf8",
@@ -116,9 +117,28 @@ describe("F7 release compose requires an LLM provider", () => {
       expect(factorySource).toContain(`process.env.${name}`);
       expect(block).toMatch(new RegExp(`^ {6}${name}: `, "m"));
     }
-    expect(block).toMatch(
-      /^ {6}GEMINI_API_KEY: \$\{GEMINI_API_KEY:-\$\{GOOGLE_API_KEY:-\}\}\r?$/m,
+    expect(block).toMatch(/^ {6}OLLAMA_MODEL: /m);
+  });
+
+  it.each([
+    "deploy/docker-compose.backend.yml",
+    "deploy/docker-compose.release.yml",
+  ])("%s does not forward any cloud provider credential", (file) => {
+    const block = backendBlock(file);
+    for (const name of cloudCredentials) {
+      expect(block).not.toMatch(new RegExp(`^ {6}${name}: `, "m"));
+    }
+  });
+
+  it.each([
+    "deploy/docker-compose.backend.yml",
+    "deploy/docker-compose.release.yml",
+  ])("%s keeps the Ollama endpoint fallback chain", (file) => {
+    const factorySource = readFileSync(
+      resolve(root, "server/src/providers/providerFactory.ts"),
+      "utf8",
     );
+    const block = backendBlock(file);
     // The factory reads OLLAMA_URL ?? OLLAMA_BASE_URL, so an empty forwarded
     // OLLAMA_URL would shadow OLLAMA_BASE_URL; compose must fall back to it.
     expect(factorySource).toContain(

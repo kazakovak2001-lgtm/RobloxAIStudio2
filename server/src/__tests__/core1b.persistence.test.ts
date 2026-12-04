@@ -230,12 +230,16 @@ describe("CORE-1b generation history acknowledgement", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(repository.getByPipeline(entry.pipelineId)).toBeNull();
+    expect(
+      repository.getByPipeline(entry.projectId, entry.pipelineId),
+    ).toBeNull();
     expect(storage.count(GENERATION_HISTORY)).toBe(0);
 
     storage.release();
     await mutation;
-    expect(repository.getByPipeline(entry.pipelineId)).toBe(entry);
+    expect(repository.getByPipeline(entry.projectId, entry.pipelineId)).toBe(
+      entry,
+    );
   });
 
   it("does not publish a rejected create", async () => {
@@ -246,7 +250,9 @@ describe("CORE-1b generation history acknowledgement", () => {
     await expect(repository.record(entry)).rejects.toBeInstanceOf(
       DurableStorageError,
     );
-    expect(repository.getByPipeline(entry.pipelineId)).toBeNull();
+    expect(
+      repository.getByPipeline(entry.projectId, entry.pipelineId),
+    ).toBeNull();
   });
 
   it("preserves the exact previous record after a rejected update", async () => {
@@ -264,7 +270,9 @@ describe("CORE-1b generation history acknowledgement", () => {
     await expect(repository.record(updated)).rejects.toBeInstanceOf(
       DurableStorageError,
     );
-    expect(repository.getByPipeline(previous.pipelineId)).toBe(previous);
+    expect(
+      repository.getByPipeline(previous.projectId, previous.pipelineId),
+    ).toBe(previous);
   });
 
   it("publishes a successful record immediately after acknowledgement", async () => {
@@ -274,7 +282,9 @@ describe("CORE-1b generation history acknowledgement", () => {
 
     await repository.record(entry);
 
-    expect(repository.getByPipeline(entry.pipelineId)).toBe(entry);
+    expect(repository.getByPipeline(entry.projectId, entry.pipelineId)).toBe(
+      entry,
+    );
     expect(repository.getByProject(entry.projectId)).toEqual([entry]);
   });
 });

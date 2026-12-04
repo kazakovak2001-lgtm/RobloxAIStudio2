@@ -115,6 +115,7 @@ export class PlannerEngine {
     for (const step of steps) {
       nodes.push({
         id: `task-${step.agent}`,
+        ...(step.kind === "service" ? { kind: "service" as const } : {}),
         agent: step.agent,
         type: step.type,
         input: {

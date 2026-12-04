@@ -57,6 +57,8 @@ async function fixture() {
     undefined,
     new AgentRegistry(),
     new ArtifactStore(),
+    undefined,
+    { provider: "ollama", model: "fixture-model" },
   );
   const blueprint = await service.createBlueprint(OWNER, PROJECT, input());
   return { storage, service, blueprint };

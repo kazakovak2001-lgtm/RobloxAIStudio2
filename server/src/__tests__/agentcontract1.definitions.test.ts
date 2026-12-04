@@ -16,6 +16,7 @@ import {
 } from "../planning/core/pipelineDefinition";
 import { PlannerEngine } from "../planning/core/PlannerEngine";
 import { PlanExecutor } from "../planning/execution/PlanExecutor";
+import { runDeterministicService } from "../planning/execution/deterministicServices";
 
 /**
  * AGENT-CONTRACT-1. One authoritative versioned definition per runtime agent,
@@ -68,9 +69,10 @@ describe("AGENT-CONTRACT-1 registry integrity", () => {
   });
 
   it("gives every canonical runtime agent exactly one definition", () => {
-    const pipelineIds = GAME_GENERATION_PIPELINE.nodes.map(
-      (node) => node.agent,
-    );
+    // Service nodes carry a deterministic service id, not an agent id.
+    const pipelineIds = GAME_GENERATION_PIPELINE.nodes
+      .filter((node) => node.kind !== "service")
+      .map((node) => node.agent);
 
     for (const id of pipelineIds) {
       const matches = AGENT_DEFINITIONS.filter(
@@ -278,7 +280,7 @@ describe("AGENT-CONTRACT-1 pipeline integration", () => {
       plan.planId,
       plan.graph,
       (agent, input) => registry.executeAgent(agent, input),
-      { stopOnFailure: false },
+      { stopOnFailure: false, serviceExecutor: runDeterministicService },
     );
 
     expect(result.completedNodes).toBe(GAME_GENERATION_PIPELINE.nodes.length);

@@ -1,13 +1,21 @@
 import type { LLMProvider } from "../types/llm";
-import { OpenAIProvider } from "./openai";
-import { AnthropicProvider } from "./anthropic";
-import { GeminiProvider } from "./gemini";
-import { OpenRouterProvider } from "./openrouter";
 import { OllamaProvider } from "./ollama";
-import { GroqProvider } from "./groq";
 
-export type ProviderMode =
-  "openai" | "anthropic" | "gemini" | "openrouter" | "ollama" | "groq" | "none";
+/**
+ * Ollama is the only permitted LLM provider (owner decision, 2026-12-02).
+ *
+ * `none` means no LLM is available. It is never a fallback to a cloud
+ * provider, and no cloud provider class is constructed by this factory.
+ */
+export type ProviderMode = "ollama" | "none";
+
+/**
+ * Every value an operator may put in DEFAULT_PROVIDER. Cloud names are listed
+ * so that an explicit request for one is reported by name and refused, not
+ * reported as an unknown provider.
+ */
+export type RequestedProvider =
+  ProviderMode | "openai" | "anthropic" | "gemini" | "openrouter" | "groq";
 
 export interface ProviderFactoryResult {
   provider: LLMProvider | null;
@@ -16,17 +24,19 @@ export interface ProviderFactoryResult {
   info: string;
   /**
    * The provider the operator explicitly requested through DEFAULT_PROVIDER,
-   * when one was requested. Present even if it could not be constructed.
+   * when one was requested. Present even if it was refused or could not be
+   * constructed.
    */
-  requested?: ProviderMode;
+  requested?: RequestedProvider;
   /**
-   * True when an explicitly requested provider could not be constructed and
-   * the process therefore has no LLM. This is what separates "the operator
-   * asked for AI and did not get it" from "no provider was configured".
-   * Never let this state be reported as a successful AI generation.
+   * True when an explicitly requested provider could not be constructed or
+   * was refused, and the process therefore has no LLM. This is what separates
+   * "the operator asked for AI and did not get it" from "no provider was
+   * configured". Never let this state be reported as a successful AI
+   * generation.
    */
   unsatisfied?: boolean;
-  /** Why the requested provider could not be constructed. */
+  /** Why the requested provider could not be constructed or was refused. */
   unsatisfiedReason?: string;
 }
 
@@ -34,13 +44,30 @@ export interface ProviderFactoryResult {
 const OLLAMA_DEFAULT_URL = "http://127.0.0.1:11434";
 
 /**
+ * Cloud provider names. An explicit DEFAULT_PROVIDER naming one of these is
+ * refused by name. The name is never used to select a provider.
+ */
+const CLOUD_PROVIDER_NAMES = [
+  "openai",
+  "anthropic",
+  "gemini",
+  "openrouter",
+  "groq",
+] as const;
+
+type CloudProviderName = (typeof CLOUD_PROVIDER_NAMES)[number];
+
+function isCloudProviderName(value: string): value is CloudProviderName {
+  return (CLOUD_PROVIDER_NAMES as readonly string[]).includes(value);
+}
+
+/**
  * Request timeout for Ollama, in milliseconds.
  *
  * Local models generate far more slowly than hosted ones, and a single
- * completion can legitimately outlast the provider's own default. This is
- * scoped to Ollama on purpose: no other provider's timeout is changed, and an
- * unset or unusable value falls through to the provider default rather than
- * silently disabling the deadline.
+ * completion can legitimately outlast the provider's own default. An unset or
+ * unusable value falls through to the provider default rather than silently
+ * disabling the deadline.
  */
 function resolveOllamaTimeout(): number | undefined {
   const raw = process.env.OLLAMA_TIMEOUT_MS?.trim();
@@ -48,21 +75,6 @@ function resolveOllamaTimeout(): number | undefined {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
   return parsed;
-}
-
-/** Every provider name DEFAULT_PROVIDER accepts, excluding the "none" stub. */
-const KNOWN_PROVIDER_MODES = new Set<ProviderMode>([
-  "openai",
-  "anthropic",
-  "gemini",
-  "openrouter",
-  "ollama",
-  "groq",
-]);
-
-/** Keeps the runtime membership check and the compile-time type in sync. */
-function isKnownProviderMode(value: string): value is ProviderMode {
-  return (KNOWN_PROVIDER_MODES as ReadonlySet<string>).has(value);
 }
 
 /**
@@ -85,6 +97,9 @@ export interface ProviderResponse {
 
 /**
  * Estimated cost per 1K tokens (USD) for common models.
+ *
+ * Retained for the cost-tracking contract only. Ollama runs locally and is not
+ * billed per token, so no entry here affects provider selection.
  */
 const COST_PER_1K: Record<string, number> = {
   "gpt-4o": 0.005,
@@ -103,17 +118,31 @@ const COST_PER_1K: Record<string, number> = {
  * Public-safe summary of how AI is (or is not) configured.
  *
  * Deliberately carries only the provider name, model name and whether an
- * explicit request went unsatisfied. It never carries API keys, endpoint
- * URLs, or prompt content, so it is safe on unauthenticated health output.
+ * explicit request went unsatisfied. It never carries endpoint URLs, API keys,
+ * or prompt content, so it is safe on unauthenticated health output.
  */
+export type LlmStatus = "connected" | "not_configured" | "unavailable";
+
 export interface AiModeSummary {
-  /** "stub" whenever no provider is available, otherwise the provider name. */
+  /**
+   * Provider name when a provider resolved (`connected`); otherwise the same
+   * value as `llmStatus`. Kept for compatibility: it replaces the former
+   * `"stub"` label, which named a stub that does not run.
+   */
   llm: string;
+  /**
+   * `connected`: a provider was constructed from configuration. Nothing is
+   * probed here, so this is not a reachability check and no LLM is called.
+   * `not_configured`: no provider was requested or configured.
+   * `unavailable`: a provider was requested but refused or could not be
+   * constructed.
+   */
+  llmStatus: LlmStatus;
   /** Model name, when a provider resolved. */
   model?: string;
   /** Provider explicitly requested through DEFAULT_PROVIDER, if any. */
   requested?: string;
-  /** True when a requested provider could not be constructed. */
+  /** True when a requested provider was refused or could not be constructed. */
   unsatisfied?: boolean;
 }
 
@@ -133,9 +162,16 @@ export function shouldRefuseStartupWithoutProvider(
   return result.provider === null && requireProvider === "true";
 }
 
+export function llmStatusOf(result: ProviderFactoryResult): LlmStatus {
+  if (result.provider) return "connected";
+  return result.unsatisfied ? "unavailable" : "not_configured";
+}
+
 export function describeAiMode(result: ProviderFactoryResult): AiModeSummary {
+  const llmStatus = llmStatusOf(result);
   const summary: AiModeSummary = {
-    llm: result.mode === "none" ? "stub" : result.mode,
+    llm: result.provider ? result.mode : llmStatus,
+    llmStatus,
   };
   if (result.model) summary.model = result.model;
   if (result.requested) summary.requested = result.requested;
@@ -149,113 +185,31 @@ export function estimateCost(model: string, totalTokens: number): number {
 }
 
 /**
- * LLMProviderFactory — reads environment variables and instantiates the correct LLMProvider.
+ * LLMProviderFactory — resolves the single permitted LLM provider (Ollama).
+ *
+ * Cloud API keys (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY,
+ * GROQ_API_KEY, OPENROUTER_API_KEY) are never read for selection.
  *
  * Priority order:
- *   DEFAULT_PROVIDER (explicit override)
- *   1. OPENAI_API_KEY      → OpenAI
- *   2. ANTHROPIC_API_KEY   → Anthropic Claude
- *   3. GEMINI_API_KEY      → Google Gemini
- *   4. OPENROUTER_API_KEY  → OpenRouter (multi-model)
- *   5. GROQ_API_KEY        → Groq (fast inference)
- *   6. OLLAMA_URL          → Remote Ollama
- *   7. OLLAMA_LOCAL=true   → Ollama localhost
- *   8. (none)              → Stub mode
+ *   DEFAULT_PROVIDER=ollama (explicit; cloud names are refused)
+ *   1. OLLAMA_URL / OLLAMA_BASE_URL → Ollama at that endpoint
+ *   2. OLLAMA_LOCAL=true            → Ollama at localhost
+ *   3. (none)                       → stub mode, no LLM
  */
 export class LLMProviderFactory {
   static create(): ProviderFactoryResult {
     const explicitProvider = process.env.DEFAULT_PROVIDER?.toLowerCase().trim();
     const defaultModel = process.env.DEFAULT_MODEL?.trim();
 
-    // Override: force specific provider
     if (explicitProvider && explicitProvider !== "none") {
-      if (!isKnownProviderMode(explicitProvider)) {
-        const reason = `unknown provider name — expected one of ${[...KNOWN_PROVIDER_MODES].join(", ")}`;
-        return {
-          provider: null,
-          mode: "none",
-          model: "",
-          info: `DEFAULT_PROVIDER '${explicitProvider}' is not a supported provider (${reason}) — no LLM is available.`,
-          unsatisfied: true,
-          unsatisfiedReason: reason,
-        };
+      if (explicitProvider !== "ollama") {
+        return refusedProviderResult(explicitProvider);
       }
-      return this.createByName(explicitProvider, defaultModel);
+      return this.createOllama(defaultModel);
     }
 
-    // 1. OpenAI
-    const openaiKey = process.env.OPENAI_API_KEY;
-    if (openaiKey?.trim()) {
-      const model = defaultModel ?? process.env.OPENAI_MODEL ?? "gpt-4o-mini";
-      return {
-        provider: new OpenAIProvider({
-          apiKey: openaiKey.trim(),
-          baseURL: process.env.OPENAI_BASE_URL?.trim(),
-          model,
-        }),
-        mode: "openai",
-        model,
-        info: `OpenAI (model: ${model})`,
-      };
-    }
-
-    // 2. Anthropic
-    const anthropicKey = process.env.ANTHROPIC_API_KEY;
-    if (anthropicKey?.trim()) {
-      const model =
-        defaultModel ??
-        process.env.ANTHROPIC_MODEL ??
-        "claude-sonnet-4-20250514";
-      return {
-        provider: new AnthropicProvider({ apiKey: anthropicKey.trim(), model }),
-        mode: "anthropic",
-        model,
-        info: `Anthropic (model: ${model})`,
-      };
-    }
-
-    // 3. Gemini
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey?.trim()) {
-      const model =
-        defaultModel ?? process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
-      return {
-        provider: new GeminiProvider({ apiKey: geminiKey.trim(), model }),
-        mode: "gemini",
-        model,
-        info: `Gemini (model: ${model})`,
-      };
-    }
-
-    // 4. OpenRouter
-    const openrouterKey = process.env.OPENROUTER_API_KEY;
-    if (openrouterKey?.trim()) {
-      const model =
-        defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
-      return {
-        provider: new OpenRouterProvider({
-          apiKey: openrouterKey.trim(),
-          model,
-        }),
-        mode: "openrouter",
-        model,
-        info: `OpenRouter (model: ${model})`,
-      };
-    }
-
-    // 5. Groq
-    const groqKey = process.env.GROQ_API_KEY;
-    if (groqKey?.trim()) {
-      const model = defaultModel ?? process.env.GROQ_MODEL ?? "llama3-8b-8192";
-      return {
-        provider: new GroqProvider({ apiKey: groqKey.trim(), model }),
-        mode: "groq",
-        model,
-        info: `Groq (model: ${model})`,
-      };
-    }
-
-    // 6. Ollama (remote)
+    // Automatic selection: Ollama only, and only when an endpoint was
+    // configured. Nothing is selected from cloud credentials.
     const ollamaUrl = process.env.OLLAMA_URL ?? process.env.OLLAMA_BASE_URL;
     const ollamaModel = defaultModel ?? process.env.OLLAMA_MODEL ?? "llama3";
     if (ollamaUrl?.trim()) {
@@ -271,12 +225,10 @@ export class LLMProviderFactory {
       };
     }
 
-    // 7. Ollama (localhost)
     if (process.env.OLLAMA_LOCAL === "true") {
-      const localUrl = "http://127.0.0.1:11434";
       return {
         provider: new OllamaProvider({
-          baseURL: localUrl,
+          baseURL: OLLAMA_DEFAULT_URL,
           model: ollamaModel,
           timeout: resolveOllamaTimeout(),
         }),
@@ -286,125 +238,115 @@ export class LLMProviderFactory {
       };
     }
 
-    // 8. No provider — stub mode
     return {
       provider: null,
       mode: "none",
       model: "",
-      info: "No LLM provider configured — agents running in stub mode. Set OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OLLAMA_URL to activate.",
+      info: "No LLM provider configured — AI generation is unavailable. Set OLLAMA_URL, or OLLAMA_LOCAL=true for a localhost Ollama, the only permitted LLM provider.",
     };
   }
 
-  private static createByName(
-    name: ProviderMode,
-    model?: string,
-  ): ProviderFactoryResult {
-    let reason = `no API key found for provider '${name}'`;
-
-    switch (name) {
-      case "openai": {
-        const key = process.env.OPENAI_API_KEY;
-        if (!key) break;
-        const m = model ?? process.env.OPENAI_MODEL ?? "gpt-4o-mini";
-        return {
-          provider: new OpenAIProvider({ apiKey: key.trim(), model: m }),
-          mode: "openai",
-          model: m,
-          info: `OpenAI (forced, model: ${m})`,
-          requested: name,
-        };
-      }
-      case "anthropic": {
-        const key = process.env.ANTHROPIC_API_KEY;
-        if (!key) break;
-        const m = model ?? "claude-sonnet-4-20250514";
-        return {
-          provider: new AnthropicProvider({ apiKey: key.trim(), model: m }),
-          mode: "anthropic",
-          model: m,
-          info: `Anthropic (forced, model: ${m})`,
-          requested: name,
-        };
-      }
-      case "gemini": {
-        const key = process.env.GEMINI_API_KEY;
-        if (!key) break;
-        const m = model ?? "gemini-2.5-flash";
-        return {
-          provider: new GeminiProvider({ apiKey: key.trim(), model: m }),
-          mode: "gemini",
-          model: m,
-          info: `Gemini (forced, model: ${m})`,
-          requested: name,
-        };
-      }
-      case "groq": {
-        const key = process.env.GROQ_API_KEY;
-        if (!key) break;
-        const m = model ?? "llama3-8b-8192";
-        return {
-          provider: new GroqProvider({ apiKey: key.trim(), model: m }),
-          mode: "groq",
-          model: m,
-          info: `Groq (forced, model: ${m})`,
-          requested: name,
-        };
-      }
-      case "openrouter": {
-        const key = process.env.OPENROUTER_API_KEY;
-        if (!key?.trim()) break;
-        const m = model ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
-        return {
-          provider: new OpenRouterProvider({ apiKey: key.trim(), model: m }),
-          mode: "openrouter",
-          model: m,
-          info: `OpenRouter (forced, model: ${m})`,
-          requested: name,
-        };
-      }
-      case "ollama": {
-        // Ollama is keyless. An explicit request resolves to the configured
-        // endpoint, or the provider's own localhost default.
-        const url =
-          process.env.OLLAMA_URL?.trim() ||
-          process.env.OLLAMA_BASE_URL?.trim() ||
-          OLLAMA_DEFAULT_URL;
-        const m = model ?? process.env.OLLAMA_MODEL?.trim();
-        if (!m) {
-          reason =
-            "Ollama requires an explicit model — set OLLAMA_MODEL or DEFAULT_MODEL";
-          break;
-        }
-        return {
-          provider: new OllamaProvider({
-            baseURL: url,
-            model: m,
-            timeout: resolveOllamaTimeout(),
-          }),
-          mode: "ollama",
-          model: m,
-          info: `Ollama (forced, url: ${url}, model: ${m})`,
-          requested: name,
-        };
-      }
-      case "none":
-        return {
-          provider: null,
-          mode: "none",
-          model: "",
-          info: "No LLM provider requested — agents running in stub mode.",
-          requested: name,
-        };
+  private static createOllama(model?: string): ProviderFactoryResult {
+    // Ollama is keyless. An explicit request resolves to the configured
+    // endpoint, or the provider's own localhost default.
+    const url =
+      process.env.OLLAMA_URL?.trim() ||
+      process.env.OLLAMA_BASE_URL?.trim() ||
+      OLLAMA_DEFAULT_URL;
+    const m = model ?? process.env.OLLAMA_MODEL?.trim();
+    if (!m) {
+      const reason =
+        "Ollama requires an explicit model — set OLLAMA_MODEL or DEFAULT_MODEL";
+      return {
+        provider: null,
+        mode: "none",
+        model: "",
+        info: `Provider 'ollama' was explicitly requested but could not be constructed (${reason}) — no LLM is available.`,
+        requested: "ollama",
+        unsatisfied: true,
+        unsatisfiedReason: reason,
+      };
     }
+    return {
+      provider: new OllamaProvider({
+        baseURL: url,
+        model: m,
+        timeout: resolveOllamaTimeout(),
+      }),
+      mode: "ollama",
+      model: m,
+      info: `Ollama (forced, url: ${url}, model: ${m})`,
+      requested: "ollama",
+    };
+  }
+}
 
+/**
+ * An explicit DEFAULT_PROVIDER that is not Ollama. It is refused, never
+ * resolved, whether or not a credential for it is present.
+ */
+function refusedProviderResult(name: string): ProviderFactoryResult {
+  if (isCloudProviderName(name)) {
+    const reason = `cloud provider '${name}' is not permitted — Ollama is the only allowed LLM provider`;
     return {
       provider: null,
       mode: "none",
       model: "",
-      info: `Provider '${name}' was explicitly requested but could not be constructed (${reason}) — no LLM is available.`,
+      info: `DEFAULT_PROVIDER '${name}' is refused (${reason}) — no LLM is available.`,
       requested: name,
       unsatisfied: true,
       unsatisfiedReason: reason,
     };
   }
+  const reason =
+    "unknown provider name — the only allowed LLM provider is 'ollama'";
+  return {
+    provider: null,
+    mode: "none",
+    model: "",
+    info: `DEFAULT_PROVIDER '${name}' is refused (${reason}) — no LLM is available.`,
+    unsatisfied: true,
+    unsatisfiedReason: reason,
+  };
+}
+
+/** Cloud credential variables. Read here only to detect and refuse them. */
+const CLOUD_CREDENTIAL_ENV = [
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY",
+  "OPENROUTER_API_KEY",
+  "GROQ_API_KEY",
+] as const;
+
+/**
+ * Names every cloud credential or cloud DEFAULT_PROVIDER present in the
+ * environment. Used at startup only; the names are returned, never the values.
+ */
+export function findCloudConfiguration(env: NodeJS.ProcessEnv): string[] {
+  const findings: string[] = [];
+  for (const name of CLOUD_CREDENTIAL_ENV) {
+    if (env[name]?.trim()) findings.push(name);
+  }
+  const explicit = env.DEFAULT_PROVIDER?.toLowerCase().trim();
+  if (explicit && isCloudProviderName(explicit)) {
+    findings.push(`DEFAULT_PROVIDER=${explicit}`);
+  }
+  return findings;
+}
+
+/**
+ * Whether startup must stop because cloud configuration is present.
+ *
+ * Production and REQUIRE_LLM_PROVIDER=true refuse to start (fail closed).
+ * Other environments start, and the cloud configuration is ignored with a
+ * warning, so local development shells holding a cloud key keep working.
+ */
+export function shouldRefuseStartupWithCloudConfiguration(
+  findings: readonly string[],
+  env: NodeJS.ProcessEnv,
+): boolean {
+  if (findings.length === 0) return false;
+  return env.NODE_ENV === "production" || env.REQUIRE_LLM_PROVIDER === "true";
 }

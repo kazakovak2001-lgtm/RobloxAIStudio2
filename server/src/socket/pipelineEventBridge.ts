@@ -37,7 +37,7 @@ export interface PipelineBridgeRunRecord {
 }
 
 export interface PipelineBridgeRunHistory<R extends PipelineBridgeRunRecord> {
-  getByPipeline(pipelineId: string): R | null;
+  getByPipeline(projectId: string, pipelineId: string): R | null;
   record(entry: R): Promise<void>;
 }
 
@@ -183,7 +183,10 @@ export function registerPipelineEventBridge<R extends PipelineBridgeRunRecord>(
           // alone, and a pipelineId is a routing key, not proof of ownership
           // (PipelineStage ids carry only 40 random bits). Only a record that
           // belongs to the event's own project may be marked failed.
-          const record = generationHistory.getByPipeline(evt.pipelineId);
+          const record = generationHistory.getByPipeline(
+            evt.projectId,
+            evt.pipelineId,
+          );
           if (record && record.projectId === evt.projectId) {
             const finishedAt = evt.timestamp.getTime();
             const completed = Number(

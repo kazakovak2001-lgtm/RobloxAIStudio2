@@ -12,13 +12,14 @@ import {
 } from "express";
 import { MemoryEngine } from "../memory/core/MemoryEngine";
 import type { ProjectAccessControl } from "./projects";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 function requireMemoryOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }

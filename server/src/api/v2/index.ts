@@ -18,6 +18,7 @@ import { AgentRegistry } from "../../agents/core/AgentRegistry";
 import { ExecutionTracer } from "../../core/observability/ExecutionTracer";
 import type { ExecutionTraceEvent } from "../../core/observability/types";
 import type { ProjectAccessControl } from "../../routes/projects";
+import { runDeterministicService } from "../../planning/execution/deterministicServices";
 
 export function createV2Router(
   agentRegistry: AgentRegistry,
@@ -102,7 +103,11 @@ export function createV2Router(
         plan.planId,
         plan.graph,
         (agent, input) => agentRegistry.executeAgent(agent, input),
-        { projectId, stopOnFailure: false },
+        {
+          projectId,
+          stopOnFailure: false,
+          serviceExecutor: runDeterministicService,
+        },
       );
 
       sendEvent("complete", {

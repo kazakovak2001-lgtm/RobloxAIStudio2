@@ -16,6 +16,7 @@ import {
 } from "../planning/execution/PlanExecutor";
 import { AgentRegistry } from "../agents/core/AgentRegistry";
 import type { ProjectAccessControl } from "./projects";
+import { runDeterministicService } from "../planning/execution/deterministicServices";
 
 export function createPlanningRouter(
   agentRegistry: AgentRegistry,
@@ -117,6 +118,7 @@ export function createPlanningRouter(
         projectId: plan.goal.projectId,
         stopOnFailure: options?.stopOnFailure ?? true,
         maxRetries: options?.maxRetries ?? 1,
+        serviceExecutor: runDeterministicService,
       };
 
       const result = await executor.executePlan(

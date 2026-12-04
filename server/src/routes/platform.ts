@@ -3,6 +3,7 @@
  */
 
 import { Router, type Request, type Response } from "express";
+import { randomBytes } from "node:crypto";
 import { UserRepository } from "../platform/users";
 import type { AuthService } from "../platform/auth/AuthService";
 import { authService } from "../platform/auth/authServiceInstance";
@@ -23,7 +24,10 @@ import type { ProjectAccessControl } from "./projects";
 import {
   loginRateLimiter,
   requireApiKeyCapability,
+  getApiKeyStore,
 } from "../common/middleware/security";
+import type { RedactedApiKey } from "../platform/security/ApiKeyStore";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 interface UserPreferences {
   appearance: "dark" | "system";
@@ -61,7 +65,7 @@ export function createPlatformRouter({
     req: Request,
     res: Response,
   ): Promise<boolean> => {
-    if (process.env.NODE_ENV !== "production") return true;
+    if (isDevelopmentRuntime()) return true;
     const userId = await access.requireAuthenticatedUser(req, res);
     if (!userId) return false;
     if (!platformOperatorUserIds.has(userId)) {
@@ -90,7 +94,10 @@ export function createPlatformRouter({
   // ─── Auth ─────────────────────────────────────────────────
 
   router.post("/auth/register", async (req, res) => {
-    const { email, password, displayName } = req.body;
+    // Express 4 does not forward a rejected async handler to errorHandler, so
+    // every throw below must be contained here. Non-string input is refused
+    // before any string method runs on it.
+    const { email, password, displayName } = req.body ?? {};
     if (!email || !password || !displayName) {
       res.status(400).json({
         success: false,
@@ -98,21 +105,34 @@ export function createPlatformRouter({
       });
       return;
     }
-
-    const preparedUser = users.prepareCreate({ email, displayName });
-    const preparedAuth = await auth.prepareRegistration(
-      preparedUser.user.email,
-      password,
-      preparedUser.user.id,
-    );
-    if (users.getByEmail(preparedAuth.normalizedEmail)) {
-      res
-        .status(409)
-        .json({ success: false, error: "Email already registered" });
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      typeof displayName !== "string"
+    ) {
+      res.status(400).json({
+        success: false,
+        error: "email, password, and displayName must be strings",
+      });
       return;
     }
 
+    let normalizedEmail: string | null = null;
     try {
+      const preparedUser = users.prepareCreate({ email, displayName });
+      const preparedAuth = await auth.prepareRegistration(
+        preparedUser.user.email,
+        password,
+        preparedUser.user.id,
+      );
+      normalizedEmail = preparedAuth.normalizedEmail;
+      if (users.getByEmail(preparedAuth.normalizedEmail)) {
+        res
+          .status(409)
+          .json({ success: false, error: "Email already registered" });
+        return;
+      }
+
       await storage.applyDurableBatch([
         preparedUser.mutation,
         ...preparedAuth.mutations,
@@ -132,7 +152,7 @@ export function createPlatformRouter({
       if (
         error instanceof DurableStorageConflictError &&
         error.collection === "auth_credentials" &&
-        error.id === preparedAuth.normalizedEmail
+        error.id === normalizedEmail
       ) {
         res
           .status(409)
@@ -144,20 +164,27 @@ export function createPlatformRouter({
   });
 
   router.post("/auth/login", loginRateLimiter, async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
     if (!email || !password) {
       res
         .status(400)
         .json({ success: false, error: "email and password required" });
       return;
     }
-    const user = users.getByEmail(email);
-    if (!user) {
-      res.status(401).json({ success: false, error: "Invalid credentials" });
+    if (typeof email !== "string" || typeof password !== "string") {
+      res
+        .status(400)
+        .json({ success: false, error: "email and password must be strings" });
       return;
     }
 
     try {
+      const user = users.getByEmail(email);
+      if (!user) {
+        res.status(401).json({ success: false, error: "Invalid credentials" });
+        return;
+      }
+
       const result = await auth.loginDurable(email, password, user.id);
       if (!result.success) {
         res.status(401).json({ success: false, error: result.error });
@@ -359,10 +386,186 @@ export function createPlatformRouter({
     res.json({ success: true, data: next });
   });
 
+  // ─── API Keys ───────────────────────────────────────────────────────────
+
+  /** Issue a new API key for the authenticated user. */
+  router.post("/api-keys", async (req, res) => {
+    const userId = (req as unknown as { user?: { userId?: string } }).user
+      ?.userId;
+    if (!userId) {
+      res
+        .status(401)
+        .json({ success: false, error: "Authentication required" });
+      return;
+    }
+
+    const { label, capabilities, resourceScopes } = req.body ?? {};
+    const apiKeyStore = getApiKeyStore();
+
+    try {
+      const issued = await apiKeyStore.issueDurable(
+        `rai_${randomBytes(8).toString("hex")}_${randomBytes(32).toString("hex")}`,
+        {
+          label: typeof label === "string" ? label : undefined,
+          ownerId: userId,
+          capabilities: Array.isArray(capabilities) ? capabilities : undefined,
+          resourceScopes: Array.isArray(resourceScopes)
+            ? resourceScopes
+            : undefined,
+        },
+      );
+
+      res.json({
+        success: true,
+        data: {
+          id: issued.id,
+          key: issued.key, // Only returned once at creation
+          createdAt: new Date().toISOString(),
+        } as { id: string; key: string; createdAt: string },
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
+  });
+
+  /** List API keys for the authenticated user (redacted, no secrets). */
+  router.get("/api-keys", async (req, res) => {
+    const userId = (req as unknown as { user?: { userId?: string } }).user
+      ?.userId;
+    if (!userId) {
+      res
+        .status(401)
+        .json({ success: false, error: "Authentication required" });
+      return;
+    }
+
+    const apiKeyStore = getApiKeyStore();
+    const keys = apiKeyStore
+      .list()
+      .filter((key) => key.ownerId === userId)
+      .map((key): RedactedApiKey => ({
+        id: key.id,
+        createdAt: key.createdAt,
+        label: key.label,
+        capabilities: key.capabilities,
+        resourceScopes: key.resourceScopes,
+        revokedAt: key.revokedAt,
+        ownerId: key.ownerId,
+      }));
+
+    res.json({
+      success: true,
+      data: keys,
+    });
+  });
+
+  /** Revoke/delete an API key. */
+  router.delete("/api-keys/:id", async (req, res) => {
+    const userId = (req as unknown as { user?: { userId?: string } }).user
+      ?.userId;
+    if (!userId) {
+      res
+        .status(401)
+        .json({ success: false, error: "Authentication required" });
+      return;
+    }
+
+    const { id } = req.params;
+    const apiKeyStore = getApiKeyStore();
+
+    try {
+      // Verify ownership
+      const existingKey = apiKeyStore.list().find((k) => k.id === id);
+      if (!existingKey) {
+        res.status(404).json({ success: false, error: "API key not found" });
+        return;
+      }
+      if (existingKey.ownerId !== userId && !existingKey.revokedAt) {
+        res.status(403).json({ success: false, error: "Access denied" });
+        return;
+      }
+
+      const revoked = await apiKeyStore.revokeDurable(id);
+      res.json({
+        success: true,
+        data: { revoked },
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
+  });
+
   router.get("/users/:id/limits", async (req, res) => {
     if (!(await requireSelf(req, res, req.params.id))) return;
     const check = users.checkLimits(req.params.id);
     res.json({ success: true, data: check });
+  });
+
+  router.delete("/users/:id", async (req, res) => {
+    if (!(await requireSelf(req, res, req.params.id))) return;
+    const { confirmationCode } = req.body ?? {};
+
+    // Require 2FA confirmation code for account deletion
+    if (!confirmationCode || typeof confirmationCode !== "string") {
+      res.status(400).json({
+        success: false,
+        error: "Confirmation code required for account deletion",
+      });
+      return;
+    }
+
+    // TODO: Verify 2FA/TOTP code here
+    // For now, accept a hardcoded confirmation string for testing
+    // In production, integrate with TOTP verification
+    if (confirmationCode !== "DELETE-MY-ACCOUNT") {
+      res.status(400).json({
+        success: false,
+        error:
+          "Invalid confirmation code. Type 'DELETE-MY-ACCOUNT' to confirm.",
+      });
+      return;
+    }
+
+    try {
+      const userId = req.params.id;
+
+      // Delete API keys owned by this user
+      const apiKeyStore = getApiKeyStore();
+      const keys = apiKeyStore.list();
+      const userKeys = keys.filter(
+        (key) => key.ownerId === userId && !key.revokedAt,
+      );
+
+      // Revoke all user's API keys
+      for (const key of userKeys) {
+        await apiKeyStore.revokeDurable(key.id);
+      }
+
+      // Delete user
+      const deleted = await users.deleteUserDurable(userId);
+      if (!deleted) {
+        res.status(404).json({ success: false, error: "User not found" });
+        return;
+      }
+
+      // Audit log entry for account deletion
+      const auditEntry = {
+        action: "user.deleted",
+        userId: userId,
+        timestamp: new Date().toISOString(),
+        details: {
+          apiKeysRevoked: userKeys.length,
+        },
+      };
+      console.log(`[AUDIT] ${JSON.stringify(auditEntry)}`);
+
+      res.json({
+        success: true,
+        data: { deleted: true, apiKeysRevoked: userKeys.length },
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
   });
 
   // ─── Versions ─────────────────────────────────────────────

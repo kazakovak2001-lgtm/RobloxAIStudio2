@@ -9,7 +9,7 @@
 This section records verified repository facts and supersedes the August pair in the Build Status paragraph above, which is kept as the historical record of that pair.
 
 - **Release**: `release/cutover-1e-candidate` is at `9877c68e5902491cb11742150efdc0c83986f5ce` (PR #310). The integration line reached it through PR #246, merged `827d6c17f48ad8c08d27d7a22763ef0d0af49f7e`, and release was merged back into integration through PR #302.
-- **Runtime pair**: `config/cutover/release-baseline.inventory.json` pins backend `db2b47d26c8470cce47686949026b3f238429bef` with the Frontend control branch `pair/release-control` (runtime commit `4ed1b2373e5869296e0e280d23e7fc71d3eee3e9`; PAIR-CONTROL-2). Frontend PR #50 is merged, so the Frontend sends the `Idempotency-Key` that generation start requires.
+- **Runtime pair**: `config/cutover/release-baseline.inventory.json` pins backend `27c66fdb2f128db86090d8c677e62132a203cc8d` and Frontend `0edb384eeb225f578f679a4759427a85c801124c` (RELEASE-BASELINE-2, 2026-12-02). Both are local commits; nothing is pushed. Earlier pairs (RELEASE-BASELINE-1: backend `ca974b5`, Frontend `85f5370`; PAIR-CONTROL-2: backend `db2b47d2`, Frontend `4ed1b237`) are kept in `runtimePair.previousRuntimePairs` as the historical record.
 - **Security gates**: the expired gitleaks scanner exceptions (issue #244) are gone. Release carries no scanner exceptions: PR #301 moved the history boundary to `76f4e7a7be1684ac7984533d6c8d698ba6c99e7e`, replacing the exceptions PR #297 had renewed. Production dependency audits report no findings after PR #296 and PR #286.
 - **Merged since 2026-10-20**:
   - fail-closed runtime configuration (#295, HARDEN-3A);

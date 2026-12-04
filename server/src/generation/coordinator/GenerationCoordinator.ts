@@ -22,6 +22,7 @@ import type {
   GenerationSession,
 } from "./types";
 import { createSessionId } from "./types";
+import { runDeterministicService } from "../../planning/execution/deterministicServices";
 
 export interface GenerationRequest {
   jobId: string;
@@ -120,7 +121,11 @@ export class GenerationCoordinator {
           metrics.agentCallCount++;
           return this.agentRegistry.executeAgent(agentType, input);
         },
-        { projectId: request.projectId, stopOnFailure: false },
+        {
+          projectId: request.projectId,
+          stopOnFailure: false,
+          serviceExecutor: runDeterministicService,
+        },
       );
 
       metrics.executionDurationMs = Date.now() - execStart;

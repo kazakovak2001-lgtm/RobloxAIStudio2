@@ -18,7 +18,6 @@ const executionBoundaryFiles = [
   "server/src/lifecycle/**/*.ts",
   "server/src/artifacts/**/*.ts",
   "server/src/export/**/*.ts",
-  "server/src/compiler/**/*.ts",
 ];
 
 export default [

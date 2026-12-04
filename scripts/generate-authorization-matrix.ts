@@ -1426,6 +1426,24 @@ const overrides = new Map<
       ] as const,
   ),
   ...[
+    ["POST /api-keys", "user.api-keys.create"],
+    ["GET /api-keys", "user.api-keys.read"],
+    ["DELETE /api-keys/:id", "user.api-keys.revoke"],
+  ].map(
+    ([operation, capability]) =>
+      [
+        `rest|server/src/routes/platform.ts|${operation}`,
+        classified(
+          "user-self",
+          "user-session",
+          capability,
+          "user-self-api-key-scopes",
+          userSelfEvidence,
+          userSelfEvidence,
+        ),
+      ] as const,
+  ),
+  ...[
     ["POST /generate", "user.concept.create"],
     ["GET /:id", "user.concept.read"],
     ["POST /experience/generate", "user.concept.pipeline.generate"],

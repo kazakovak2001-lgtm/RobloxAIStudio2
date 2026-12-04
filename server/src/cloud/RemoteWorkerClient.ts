@@ -8,7 +8,7 @@
  */
 
 import type { CompilerJob } from "../distributed/JobQueueManager";
-import type { JobResult } from "../distributed/CompilerWorkerNode";
+import type { JobResult } from "../distributed/JobResult";
 
 export class RemoteWorkerClient {
   readonly nodeId: string;

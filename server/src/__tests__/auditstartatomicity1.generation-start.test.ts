@@ -302,6 +302,10 @@ describe("AUDIT-START-ATOMICITY-001 service integration", () => {
       new StreamingUpdateHandler(new PipelineEventEmitter()),
       new AgentRegistry(),
       new ArtifactStore(),
+      undefined,
+      undefined,
+      undefined,
+      { provider: "ollama", model: "fixture-model" },
     );
     const blueprint = await service.createBlueprint(USER, PROJECT, {
       project_id: PROJECT,

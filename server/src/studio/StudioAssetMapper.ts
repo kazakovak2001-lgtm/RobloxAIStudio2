@@ -7,7 +7,7 @@
  */
 
 import type { RobloxInstance, AssetDiff } from "./StudioTypes";
-import type { AssetPlaceholder, AssetType } from "../assembly/AssemblyTypes";
+import type { AssetPlaceholder, AssetType } from "../governance/AssemblyTypes";
 
 const CLASS_TO_ASSET_TYPE: Record<string, AssetType> = {
   MeshPart: "Mesh",

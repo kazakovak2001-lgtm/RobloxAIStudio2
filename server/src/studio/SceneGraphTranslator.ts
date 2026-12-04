@@ -12,7 +12,7 @@ import type {
   SceneDiff,
   SerializedScene,
 } from "./StudioTypes";
-import type { WorkspaceEntry } from "../assembly/AssemblyTypes";
+import type { WorkspaceEntry } from "../governance/AssemblyTypes";
 
 const INSTANCE_TYPE_MAP: Record<string, WorkspaceEntry["type"]> = {
   Folder: "Folder",

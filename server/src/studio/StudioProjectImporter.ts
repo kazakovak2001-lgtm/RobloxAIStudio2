@@ -10,7 +10,7 @@ import type {
   RobloxInstance,
   ImportValidationResult,
 } from "./StudioTypes";
-import type { ProjectAssembly } from "../assembly/AssemblyTypes";
+import type { ProjectAssembly } from "../governance/AssemblyTypes";
 import { StudioAssetMapper } from "./StudioAssetMapper";
 import { SceneGraphTranslator } from "./SceneGraphTranslator";
 

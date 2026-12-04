@@ -15,13 +15,14 @@ import type { AgentRegistry } from "../agents/core/AgentRegistry";
 import { CodebaseKnowledge } from "../knowledge/CodebaseKnowledge";
 import { DecisionMemory } from "../knowledge/DecisionMemory";
 import { ControllerSecretStatusService } from "../projects/services/controller-secret-status.service";
+import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 function requireControllerOperator(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (process.env.NODE_ENV !== "production") {
+  if (isDevelopmentRuntime()) {
     next();
     return;
   }

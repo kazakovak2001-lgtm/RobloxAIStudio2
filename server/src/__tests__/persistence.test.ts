@@ -200,7 +200,9 @@ describe("Persistence Infrastructure", async () => {
     });
 
     const restored = new StorageGenerationHistoryRepository(storage);
-    expect(restored.getByPipeline("pipeline-1")?.projectId).toBe("project-1");
+    expect(restored.getByPipeline("project-1", "pipeline-1")?.projectId).toBe(
+      "project-1",
+    );
     expect(restored.getByProject("project-1")).toHaveLength(1);
   });
 });

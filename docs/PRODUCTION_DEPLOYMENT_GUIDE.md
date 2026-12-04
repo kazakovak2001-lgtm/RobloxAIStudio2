@@ -100,14 +100,14 @@ while preserving the same routes, origin, and upgrade headers.
 
 ## Required runtime configuration
 
-| Variable                               | Required                   | Purpose                                             |
-| -------------------------------------- | -------------------------- | --------------------------------------------------- |
-| `NODE_ENV=production`                  | Yes                        | Enables production auth and cookie policy           |
-| `STORAGE_PROVIDER=postgres`            | Yes for durable deployment | Prevents process-local product state                |
-| `DATABASE_URL`                         | Yes with PostgreSQL        | Database connection used after migrations/hydration |
-| `FRONTEND_URL`                         | Yes                        | Exact allowed browser origin                        |
-| `PORT`                                 | No                         | Backend port; image default is `5000`               |
-| `OPENAI_API_KEY` / other provider keys | As needed                  | Non-stub model access                               |
+| Variable                              | Required                   | Purpose                                                           |
+| ------------------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| `NODE_ENV=production`                 | Yes                        | Enables production auth and cookie policy                         |
+| `STORAGE_PROVIDER=postgres`           | Yes for durable deployment | Prevents process-local product state                              |
+| `DATABASE_URL`                        | Yes with PostgreSQL        | Database connection used after migrations/hydration               |
+| `FRONTEND_URL`                        | Yes                        | Exact allowed browser origin                                      |
+| `PORT`                                | No                         | Backend port; image default is `5000`                             |
+| `OLLAMA_URL` (or `OLLAMA_LOCAL=true`) | Required for AI generation | Ollama is the only permitted LLM provider; cloud keys are refused |
 
 The checked-in acceptance composition intentionally omits provider secrets and
 can verify release transport in stub mode. A non-stub deployment must inject

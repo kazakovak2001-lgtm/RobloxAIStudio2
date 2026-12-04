@@ -21,6 +21,7 @@ import { GameArtifactBuilder } from "../artifacts/GameArtifactBuilder";
 import { RobloxProjectCompiler } from "../export/RobloxProjectCompiler";
 import { AgentRegistry } from "../agents/core/AgentRegistry";
 import type { ProjectAccessControl } from "./projects";
+import { runDeterministicService } from "../planning/execution/deterministicServices";
 
 export function createCompileRouter(
   agentRegistry: AgentRegistry,
@@ -53,7 +54,11 @@ export function createCompileRouter(
         plan.planId,
         plan.graph,
         (agent, input) => agentRegistry.executeAgent(agent, input),
-        { projectId, stopOnFailure: false },
+        {
+          projectId,
+          stopOnFailure: false,
+          serviceExecutor: runDeterministicService,
+        },
       );
 
       // Stage 2: Blueprint

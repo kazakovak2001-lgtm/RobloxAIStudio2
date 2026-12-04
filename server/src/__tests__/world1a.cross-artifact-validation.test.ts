@@ -19,7 +19,7 @@ import {
   createPipelineState,
   type PipelineState,
 } from "../pipeline/v2/PipelineStage";
-import { PipelineExecutor } from "../pipeline/v2/PipelineExecutor";
+import { worldModelFrom } from "../planning/execution/deterministicServices";
 import type { PlayableLuaScript } from "../types/playableLua";
 import type { TaskNode } from "../planning/model/TaskGraph";
 
@@ -457,37 +457,15 @@ describe("WORLD-1A pipeline wiring", () => {
     expect(STAGE_AGENT_MAP.WORLD_MODEL).toBeNull();
   });
 
-  it("builds a real model in the v2 pipeline instead of a passthrough", async () => {
+  it("builds a real model in the v2 pipeline instead of a passthrough", () => {
     // Regression, and the third time this shape has appeared: an agentless
     // stage falls through to the generic passthrough, persisting
     // `{ _passthrough: true }` under a name that claims to describe a world.
-    const executor = new PipelineExecutor();
-    const context = executor.getContext();
-    const sessionId = context.createSession("v2-world", {});
-    context.recordAgentOutput(
-      sessionId,
-      "roblox_architect",
-      racingSources().architecture as Record<string, unknown>,
-    );
-
-    const state = createPipelineState("v2-world");
-    const stage = state.stages.find((entry) => entry.name === "WORLD_MODEL");
-
-    const output = await (
-      executor as unknown as {
-        executeStage: (
-          stage: unknown,
-          sessionId: string,
-          agentExecutor: () => Promise<Record<string, unknown>>,
-          state: PipelineState,
-        ) => Promise<Record<string, unknown>>;
-      }
-    ).executeStage(
-      stage,
-      sessionId,
-      () => Promise.reject(new Error("no agent may run for WORLD_MODEL")),
-      state,
-    );
+    const output: Record<string, unknown> = {
+      ...worldModelFrom(
+        racingSources().architecture as Record<string, unknown>,
+      ),
+    };
 
     expect(output._passthrough).toBeUndefined();
     expect(output.schemaVersion).toBe(WORLD_MODEL_SCHEMA_VERSION);

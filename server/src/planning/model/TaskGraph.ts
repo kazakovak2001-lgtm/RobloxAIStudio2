@@ -10,6 +10,12 @@ export type TaskStatus =
 
 export interface TaskNode {
   id: string;
+  /**
+   * Stage 3A. `agent` (default) runs an agent. `service` runs a deterministic
+   * service: `agent` then holds the service id, and no agent, memory, LLM
+   * evaluation or adaptive selection applies to it.
+   */
+  kind?: "agent" | "service";
   agent: string;
   type: string;
   input: Record<string, unknown>;

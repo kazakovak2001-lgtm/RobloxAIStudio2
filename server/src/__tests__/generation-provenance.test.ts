@@ -11,6 +11,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   GameGenerationService,
+  LLMProviderUnavailableError,
   type GenerationProviderInfo,
 } from "../projects/services/game-generation.service";
 import { InMemoryBlueprintRepository } from "../projects/repository/blueprint.repository";
@@ -187,16 +188,13 @@ async function runGeneration(
 }
 
 describe("generation provenance", () => {
-  it("records a provider-less run as fallback, never as an AI generation", async () => {
-    // No setLLM call: every agent falls through to its deterministic fallback.
-    const execution = await runGeneration(new AgentRegistry(), {
-      provider: null,
-    });
-
-    expect(execution.status).toBe("completed");
-    expect(execution.ai_mode).toBe("fallback");
-    expect(execution.ai_provider).toBeUndefined();
-    expect(execution.ai_model).toBeUndefined();
+  it("refuses a provider-less generation rather than completing it as fallback", async () => {
+    // Ollama-only (owner decision, 2026-12-02): with no provider there is no
+    // generation. The run is refused before anything is recorded, so no
+    // deterministic output can complete as a generation.
+    await expect(
+      runGeneration(new AgentRegistry(), { provider: null }),
+    ).rejects.toBeInstanceOf(LLMProviderUnavailableError);
   }, 20000);
 
   it("records provider and model when a real provider produced the content", async () => {
