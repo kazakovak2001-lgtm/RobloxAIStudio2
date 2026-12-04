@@ -65,14 +65,19 @@ export function instanceFromSchema(schema, depth = 0) {
 
   switch (pickType(schema)) {
     case "object": {
-      const out = {};
+      // Keys come from the request's schema. Collect them as entries and build
+      // the object with Object.fromEntries (own data properties only) so a key
+      // such as "__proto__" can never reach the prototype chain.
+      const entries = new Map();
       for (const [key, sub] of Object.entries(schema.properties ?? {})) {
-        out[key] = instanceFromSchema(sub, depth + 1);
+        entries.set(key, instanceFromSchema(sub, depth + 1));
       }
       for (const key of schema.required ?? []) {
-        if (!(key in out)) out[key] = null;
+        if (typeof key === "string" && !entries.has(key)) {
+          entries.set(key, null);
+        }
       }
-      return out;
+      return Object.fromEntries(entries);
     }
     case "array": {
       const count = Math.max(1, Number(schema.minItems ?? 1));
@@ -109,6 +114,13 @@ export function instanceFromSchema(schema, depth = 0) {
     default:
       return null;
   }
+}
+
+/** Strip everything that could forge or split a log line, and bound the length. */
+function safeLogValue(value) {
+  return String(value)
+    .replace(/[^A-Za-z0-9._:/-]/g, "_")
+    .slice(0, 64);
 }
 
 export function buildReply(body) {
@@ -176,7 +188,7 @@ export function createDouble() {
         const reply = buildReply(body);
         const model = typeof body.model === "string" ? body.model : MODEL;
         console.log(
-          `[ollama-test-double] generate model=${model} structured=${
+          `[ollama-test-double] generate model=${safeLogValue(model)} structured=${
             body.format !== undefined
           } chars=${reply.length}`,
         );
