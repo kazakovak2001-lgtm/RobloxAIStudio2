@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "PASS",
-  "generatedAt": "2026-12-02T19:27:31.002Z",
+  "generatedAt": "2026-12-05T17:33:44.209Z",
   "registryPath": "config/runtime/runtime-ownership.json",
   "policy": {
     "durableProductStateOwner": null,

@@ -321,9 +321,22 @@ export async function runConceptAttempt(
     state.status = "completed";
     state.currentStage = null;
     state.finishedAt = now();
-    await persist(state);
-    emit(event("pipeline.completed"));
-    return { outcome: "completed", outputs: outputsOf(state, input.blueprint) };
+    try {
+      await persist(state);
+      emit(event("pipeline.completed"));
+      return {
+        outcome: "completed",
+        outputs: outputsOf(state, input.blueprint),
+      };
+    } catch (persistError) {
+      // PIPELINE-1 A: execution succeeded but persistence failed.
+      // Record the error in state so callers can observe it.
+      // Throw the error so PipelineEngine's catch can handle it and
+      // capture the state with persistenceError set.
+      state.persistenceError = String(persistError);
+      emit(event("pipeline.completed")); // Still emit - the work did complete.
+      throw persistError; // Re-throw for PipelineEngine to catch
+    }
   } finally {
     registry.release(state.projectId, state.pipelineId);
   }
