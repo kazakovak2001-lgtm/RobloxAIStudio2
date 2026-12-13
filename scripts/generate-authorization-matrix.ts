@@ -356,6 +356,7 @@ const overrides = new Map<
   ...[
     ["GET /users/:id", "user.self.read"],
     ["PATCH /users/:id", "user.self.update"],
+    ["DELETE /users/:id", "user.self.delete"],
     ["GET /users/:id/preferences", "user.preferences.read"],
     ["PUT /users/:id/preferences", "user.preferences.update"],
     ["GET /users/:id/limits", "user.limits.read"],

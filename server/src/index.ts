@@ -14,7 +14,6 @@ import { createWorldRouter } from "./routes/world";
 import { createLifecycleRouter } from "./routes/lifecycle";
 import { createCompileRouter } from "./routes/compile";
 import { createDebugRouter } from "./routes/debug";
-import { createBillingRouter } from "./routes/billing";
 import { ApiGateway } from "./api/gateway/ApiGateway";
 import { createV1Router } from "./api/v1";
 import { createV2Router } from "./api/v2";
@@ -398,9 +397,6 @@ app.use("/api/controller", createControllerRouter(agentRegistry));
 import { createAiChatRouter } from "./routes/aiChat";
 app.use("/api/ai", createAiChatRouter(llmResult.provider, agentRegistry));
 app.use("/api/chat", createChatPersistenceRouter(access));
-
-// Billing API
-app.use("/api/billing", createBillingRouter({ access }));
 
 // Platform API (users, versions, registry)
 import { createPlatformRouter } from "./routes/platform";

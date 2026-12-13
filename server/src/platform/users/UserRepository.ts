@@ -203,4 +203,12 @@ export class UserRepository {
   private normalizeEmail(email: string): string {
     return email.trim().toLowerCase();
   }
+
+  async deleteUserDurable(userId: string): Promise<boolean> {
+    const user = this.getById(userId);
+    if (!user) return false;
+
+    await this.storage.deleteDurable(this.collection, userId);
+    return true;
+  }
 }

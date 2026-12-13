@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { authMiddleware } from "../common/middleware/security";
 import { AuthService } from "../platform/auth/AuthService";
 import { InMemoryStorageProvider } from "../platform/storage/StorageProvider";
+import { UserRepository } from "../platform/users";
 import { createPlatformRouter } from "../routes/platform";
 import { createProjectRuntime } from "../routes/projects";
 
@@ -153,6 +154,9 @@ describe("SECURITY-2G-E initial authorization domains", () => {
       ["GET", "/users/owner/preferences"],
       ["PUT", "/users/owner/preferences"],
       ["GET", "/users/owner/limits"],
+      // Owner body "{}" carries no confirmation code, so the owner request is
+      // refused with 400 after the self check and deletes nothing.
+      ["DELETE", "/users/owner"],
     ] as const;
 
     for (const [method, path] of cases) {
@@ -177,5 +181,69 @@ describe("SECURITY-2G-E initial authorization domains", () => {
       });
       expect(foreign.status, `${method} ${path} foreign`).toBe(403);
     }
+  });
+
+  it("refuses a foreign account deletion even with a valid confirmation code", async () => {
+    const storage = new InMemoryStorageProvider();
+    const auth = new AuthService(storage);
+    const runtime = createProjectRuntime(storage, auth);
+    const ownerToken = await tokenFor(
+      auth,
+      storage,
+      "owner@example.com",
+      "owner",
+    );
+    const otherToken = await tokenFor(
+      auth,
+      storage,
+      "other@example.com",
+      "other",
+    );
+    const app = express();
+    app.use(express.json());
+    app.use(
+      "/api/platform",
+      createPlatformRouter({ storage, access: runtime.access, auth }),
+    );
+    const base = await listen(app);
+
+    // tokenFor only writes credentials; give the victim a real user record so
+    // "still exists" below is a statement about the account, not a 404.
+    const seeded = await new UserRepository(storage).createDurable({
+      email: "owner@example.com",
+      displayName: "Owner",
+    });
+    await storage.applyDurableBatch([
+      {
+        operation: "set",
+        collection: "users",
+        id: "owner",
+        data: { ...seeded, id: "owner" },
+      },
+    ]);
+
+    const foreign = await fetch(`${base}/api/platform/users/owner`, {
+      method: "DELETE",
+      headers: {
+        authorization: `Bearer ${otherToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+    });
+    expect(foreign.status).toBe(403);
+
+    const unauthenticated = await fetch(`${base}/api/platform/users/owner`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+    });
+    expect(unauthenticated.status).toBe(401);
+
+    // The victim account must still exist after both refused attempts.
+    const survivor = await fetch(`${base}/api/platform/users/owner`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    expect(survivor.status).toBe(200);
+    expect(storage.get("users", "owner")).not.toBeNull();
   });
 });

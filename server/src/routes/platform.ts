@@ -550,14 +550,15 @@ export function createPlatformRouter({
 
       // Audit log entry for account deletion
       const auditEntry = {
-        action: "user.deleted",
-        userId: userId,
-        timestamp: new Date().toISOString(),
+        id: `audit-${randomBytes(8).toString("hex")}`,
+        event_type: "user.deleted",
+        user_id: userId,
+        created_at: new Date().toISOString(),
         details: {
           apiKeysRevoked: userKeys.length,
         },
       };
-      console.log(`[AUDIT] ${JSON.stringify(auditEntry)}`);
+      await storage.setDurable("audit_logs", auditEntry.id, auditEntry);
 
       res.json({
         success: true,
