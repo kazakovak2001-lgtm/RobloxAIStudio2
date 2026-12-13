@@ -94,6 +94,18 @@ export interface PipelineState {
   status: PipelineStatus;
   startedAt: number;
   finishedAt?: number;
+  /**
+   * The execution-generation counter. Each recovery restart increments it so
+   * the durable claim ID `${pipelineId}:${recoveryCount}` is unique across
+   * restarts, mirroring the AutonomousSession pattern.
+   */
+  recoveryCount: number;
+  /**
+   * Set when the run completed but its final durable save failed. The
+   * execution itself succeeded; only the persistence record could not be
+   * written. Status stays "completed" — the work did not fail.
+   */
+  persistenceError?: string;
 }
 
 export function createPipelineState(projectId: string): PipelineState {
@@ -110,5 +122,6 @@ export function createPipelineState(projectId: string): PipelineState {
     })),
     status: "pending",
     startedAt: Date.now(),
+    recoveryCount: 0,
   };
 }

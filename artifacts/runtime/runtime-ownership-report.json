@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "PASS",
-  "generatedAt": "2026-12-02T19:27:30.631Z",
+  "generatedAt": "2026-12-05T17:33:43.913Z",
   "registryPath": "config/runtime/runtime-ownership.json",
   "counts": {
     "entries": 30,
@@ -11,7 +11,7 @@
     "deprecated": 2,
     "removed": 0,
     "discoveredEntrypoints": 30,
-    "productionFilesScanned": 516,
+    "productionFilesScanned": 521,
     "registeredImports": 79,
     "acknowledgedPreviewImports": 5
   },

@@ -66,6 +66,23 @@ describe("Platform Layer", () => {
       expect(check.allowed).toBe(false);
       expect(check.reason).toContain("limit");
     });
+
+    it("deletes user by ID", async () => {
+      const user = await repo.createDurable({
+        email: "todelete@test.com",
+        displayName: "ToDelete",
+      });
+      expect(repo.getById(user.id)).not.toBeNull();
+
+      const deleted = await repo.deleteUserDurable(user.id);
+      expect(deleted).toBe(true);
+      expect(repo.getById(user.id)).toBeNull();
+    });
+
+    it("returns false when deleting non-existent user", async () => {
+      const deleted = await repo.deleteUserDurable("non-existent-user-id");
+      expect(deleted).toBe(false);
+    });
   });
 
   describe("VersionHistoryRepository", () => {

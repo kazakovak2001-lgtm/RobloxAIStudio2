@@ -3,6 +3,7 @@
  */
 
 import { Router, type Request, type Response } from "express";
+import { randomBytes } from "node:crypto";
 import { UserRepository } from "../platform/users";
 import type { AuthService } from "../platform/auth/AuthService";
 import { authService } from "../platform/auth/authServiceInstance";
@@ -23,7 +24,9 @@ import type { ProjectAccessControl } from "./projects";
 import {
   loginRateLimiter,
   requireApiKeyCapability,
+  getApiKeyStore,
 } from "../common/middleware/security";
+import type { RedactedApiKey } from "../platform/security/ApiKeyStore";
 import { isDevelopmentRuntime } from "../common/runtime/runtimeEnvironment";
 
 interface UserPreferences {
@@ -383,10 +386,198 @@ export function createPlatformRouter({
     res.json({ success: true, data: next });
   });
 
+  // ─── API Keys ───────────────────────────────────────────────────────────
+
+  /** Issue a new API key for the authenticated user. */
+  router.post("/api-keys", async (req, res) => {
+    const userId = (req as unknown as { user?: { userId?: string } }).user
+      ?.userId;
+    if (!userId) {
+      res
+        .status(401)
+        .json({ success: false, error: "Authentication required" });
+      return;
+    }
+
+    const { label, capabilities, resourceScopes } = req.body ?? {};
+    const apiKeyStore = getApiKeyStore();
+
+    try {
+      const issued = await apiKeyStore.issueDurable(
+        `rai_${randomBytes(8).toString("hex")}_${randomBytes(32).toString("hex")}`,
+        {
+          label: typeof label === "string" ? label : undefined,
+          ownerId: userId,
+          capabilities: Array.isArray(capabilities) ? capabilities : undefined,
+          resourceScopes: Array.isArray(resourceScopes)
+            ? resourceScopes
+            : undefined,
+        },
+      );
+
+      res.json({
+        success: true,
+        data: {
+          id: issued.id,
+          key: issued.key, // Only returned once at creation
+          createdAt: new Date().toISOString(),
+        } as { id: string; key: string; createdAt: string },
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
+  });
+
+  /** List API keys for the authenticated user (redacted, no secrets). */
+  router.get("/api-keys", async (req, res) => {
+    const userId = (req as unknown as { user?: { userId?: string } }).user
+      ?.userId;
+    if (!userId) {
+      res
+        .status(401)
+        .json({ success: false, error: "Authentication required" });
+      return;
+    }
+
+    const apiKeyStore = getApiKeyStore();
+    const keys = apiKeyStore
+      .list()
+      .filter((key) => key.ownerId === userId)
+      .map((key): RedactedApiKey => ({
+        id: key.id,
+        createdAt: key.createdAt,
+        label: key.label,
+        capabilities: key.capabilities,
+        resourceScopes: key.resourceScopes,
+        revokedAt: key.revokedAt,
+        ownerId: key.ownerId,
+      }));
+
+    res.json({
+      success: true,
+      data: keys,
+    });
+  });
+
+  /** Revoke/delete an API key. */
+  router.delete("/api-keys/:id", async (req, res) => {
+    const userId = (req as unknown as { user?: { userId?: string } }).user
+      ?.userId;
+    if (!userId) {
+      res
+        .status(401)
+        .json({ success: false, error: "Authentication required" });
+      return;
+    }
+
+    const { id } = req.params;
+    const apiKeyStore = getApiKeyStore();
+
+    try {
+      // Verify ownership
+      const existingKey = apiKeyStore.list().find((k) => k.id === id);
+      if (!existingKey) {
+        res.status(404).json({ success: false, error: "API key not found" });
+        return;
+      }
+      if (existingKey.ownerId !== userId && !existingKey.revokedAt) {
+        res.status(403).json({ success: false, error: "Access denied" });
+        return;
+      }
+
+      const revoked = await apiKeyStore.revokeDurable(id);
+      res.json({
+        success: true,
+        data: { revoked },
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
+  });
+
   router.get("/users/:id/limits", async (req, res) => {
     if (!(await requireSelf(req, res, req.params.id))) return;
     const check = users.checkLimits(req.params.id);
     res.json({ success: true, data: check });
+  });
+
+  router.delete("/users/:id", async (req, res) => {
+    if (!(await requireSelf(req, res, req.params.id))) return;
+    const { confirmationCode } = req.body ?? {};
+
+    // Require 2FA confirmation code for account deletion
+    if (!confirmationCode || typeof confirmationCode !== "string") {
+      res.status(400).json({
+        success: false,
+        error: "Confirmation code required for account deletion",
+      });
+      return;
+    }
+
+    // TODO: Verify 2FA/TOTP code here
+    // For now, accept a hardcoded confirmation string for testing
+    // In production, integrate with TOTP verification
+    if (confirmationCode !== "DELETE-MY-ACCOUNT") {
+      res.status(400).json({
+        success: false,
+        error:
+          "Invalid confirmation code. Type 'DELETE-MY-ACCOUNT' to confirm.",
+      });
+      return;
+    }
+
+    try {
+      const userId = req.params.id;
+
+      // Resolve the account first: a missing account must not revoke anything.
+      const removeUser = users.prepareDelete(userId);
+      if (!removeUser) {
+        res.status(404).json({ success: false, error: "User not found" });
+        return;
+      }
+
+      // API keys live in their own store; revoking is idempotent, so a retry
+      // after a failed batch below is safe.
+      const apiKeyStore = getApiKeyStore();
+      const userKeys = apiKeyStore
+        .list()
+        .filter((key) => key.ownerId === userId && !key.revokedAt);
+      for (const key of userKeys) {
+        await apiKeyStore.revokeDurable(key.id);
+      }
+
+      const auditEntry = {
+        id: `audit-${randomBytes(8).toString("hex")}`,
+        event_type: "user.deleted",
+        user_id: userId,
+        created_at: new Date().toISOString(),
+        details: {
+          apiKeysRevoked: userKeys.length,
+        },
+      };
+
+      // One durable batch: the user record, every credential, role, session and
+      // refresh credential of that user, and the audit entry. Either the account
+      // is gone with its logins and the audit is written, or nothing changed.
+      await storage.applyDurableBatch([
+        removeUser,
+        ...auth.prepareAccountRemoval(userId),
+        {
+          operation: "set",
+          collection: "audit_logs",
+          id: auditEntry.id,
+          data: auditEntry,
+          requireAbsent: true,
+        },
+      ]);
+
+      res.json({
+        success: true,
+        data: { deleted: true, apiKeysRevoked: userKeys.length },
+      });
+    } catch (error) {
+      handlePlatformMutationError(error, res);
+    }
   });
 
   // ─── Versions ─────────────────────────────────────────────

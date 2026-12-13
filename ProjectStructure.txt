@@ -1442,9 +1442,11 @@
 │   │   │   └── RepairTypes.ts
 │   │   ├── routes
 │   │   │   ├── __tests__
+│   │   │   │   ├── accountDeletion.test.ts
 │   │   │   │   ├── game-generation-blueprint.test.ts
 │   │   │   │   ├── platform.auth-input.test.ts
 │   │   │   │   ├── platform.durability.test.ts
+│   │   │   │   ├── platform.forgotPassword.test.ts
 │   │   │   │   ├── platform.registration.durability.test.ts
 │   │   │   │   ├── projectErasure1.test.ts
 │   │   │   │   ├── projectErasure2.test.ts
