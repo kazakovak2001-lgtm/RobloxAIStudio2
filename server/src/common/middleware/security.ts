@@ -113,8 +113,10 @@ export const securityHeaders = helmet({
  * Development keeps its existing allow-all behavior in the HTTP and Socket.IO
  * middleware. Production fails closed when FRONTEND_URL is absent or invalid.
  */
-export function getAllowedFrontendOrigins(): string[] {
-  const configured = process.env.FRONTEND_URL?.trim();
+export function getAllowedFrontendOrigins(
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const configured = env.FRONTEND_URL?.trim();
   if (!configured) return [];
 
   try {

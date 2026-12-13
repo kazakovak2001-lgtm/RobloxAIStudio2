@@ -155,10 +155,14 @@ import {
   requireApiKeyCapability,
   requestLogger,
 } from "./common/middleware/security";
+import { createCsrfGuard } from "./common/middleware/csrfGuard";
 
 configureApiKeyStore(storageProvider);
 app.use(securityHeaders);
 app.use(corsMiddleware);
+// CSRF-GUARD-1. Origin validation for cookie-authenticated unsafe requests.
+// CSRF_GUARD_MODE: off | log (default, report only) | enforce.
+app.use(createCsrfGuard());
 app.use(rateLimiter);
 app.use(requestLogger);
 app.use(authMiddleware);
