@@ -498,10 +498,16 @@ describe("PipelineStore", () => {
 
       // Both claims written
       expect(
-        storage.get("pipeline_runtime_recovery_claims", `${running1.pipelineId}:1`),
+        storage.get(
+          "pipeline_runtime_recovery_claims",
+          `${running1.pipelineId}:1`,
+        ),
       ).not.toBeNull();
       expect(
-        storage.get("pipeline_runtime_recovery_claims", `${running2.pipelineId}:1`),
+        storage.get(
+          "pipeline_runtime_recovery_claims",
+          `${running2.pipelineId}:1`,
+        ),
       ).not.toBeNull();
 
       // Second store attempts concurrent recovery for both — fenced
@@ -510,10 +516,16 @@ describe("PipelineStore", () => {
 
       // No second claims
       expect(
-        storage.get("pipeline_runtime_recovery_claims", `${running1.pipelineId}:2`),
+        storage.get(
+          "pipeline_runtime_recovery_claims",
+          `${running1.pipelineId}:2`,
+        ),
       ).toBeNull();
       expect(
-        storage.get("pipeline_runtime_recovery_claims", `${running2.pipelineId}:2`),
+        storage.get(
+          "pipeline_runtime_recovery_claims",
+          `${running2.pipelineId}:2`,
+        ),
       ).toBeNull();
 
       // Both recovered states preserved
@@ -671,7 +683,9 @@ describe("PipelineStore", () => {
       const cancelling = createPipelineState("project-1");
       cancelling.status = "cancelling";
       cancelling.currentStage = "ARCHITECTURE";
-      const cancellingStage = cancelling.stages.find((s) => s.name === "ARCHITECTURE");
+      const cancellingStage = cancelling.stages.find(
+        (s) => s.name === "ARCHITECTURE",
+      );
       if (!cancellingStage) throw new Error("ARCHITECTURE stage missing");
       cancellingStage.status = "running";
       await writer.save(cancelling);
