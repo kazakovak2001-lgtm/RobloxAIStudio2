@@ -694,6 +694,7 @@
 │   │   │   ├── conceptRoute.lifecycle.test.ts
 │   │   │   ├── core1b.persistence.test.ts
 │   │   │   ├── core1b.postgres.integration.test.ts
+│   │   │   ├── csrfGuard.test.ts
 │   │   │   ├── cutover1c.origin-policy.test.ts
 │   │   │   ├── definechat1.blueprint-proposals.test.ts
 │   │   │   ├── definechat1.proposal-routes.test.ts
@@ -935,6 +936,7 @@
 │   │   ├── common
 │   │   │   ├── middleware
 │   │   │   │   ├── cookies.ts
+│   │   │   │   ├── csrfGuard.ts
 │   │   │   │   ├── errorHandler.ts
 │   │   │   │   └── security.ts
 │   │   │   └── runtime
