@@ -591,6 +591,7 @@ server/src/__tests__/conceptRoute.lifecycle.test.ts
 server/src/__tests__/core1b.persistence.test.ts
 server/src/__tests__/core1b.postgres.integration.test.ts
 server/src/__tests__/csrfGuard.test.ts
+server/src/__tests__/customAgentRepository.test.ts
 server/src/__tests__/cutover1c.origin-policy.test.ts
 server/src/__tests__/definechat1.blueprint-proposals.test.ts
 server/src/__tests__/definechat1.proposal-routes.test.ts
@@ -1104,6 +1105,8 @@ server/src/platform/auth/SessionManager.ts
 server/src/platform/auth/TokenProvider.ts
 server/src/platform/auth/authServiceInstance.ts
 server/src/platform/auth/index.ts
+server/src/platform/customAgents/CustomAgentRepository.ts
+server/src/platform/customAgents/CustomAgentTypes.ts
 server/src/platform/index.ts
 server/src/platform/projects/GenerationRecovery.ts
 server/src/platform/projects/ProjectDeletionCoordinator.ts

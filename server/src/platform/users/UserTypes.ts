@@ -34,6 +34,7 @@ export interface TierLimits {
   maxTokensPerDay: number;
   maxStorageBytes: number;
   concurrentGenerations: number;
+  maxCustomAgents: number;
   features: string[];
 }
 
@@ -44,6 +45,7 @@ export const TIER_LIMITS: Record<AccountTier, TierLimits> = {
     maxTokensPerDay: 50000,
     maxStorageBytes: 50 * 1024 * 1024,
     concurrentGenerations: 1,
+    maxCustomAgents: 0,
     features: ["basic_generation", "playtest"],
   },
   starter: {
@@ -52,6 +54,7 @@ export const TIER_LIMITS: Record<AccountTier, TierLimits> = {
     maxTokensPerDay: 200000,
     maxStorageBytes: 200 * 1024 * 1024,
     concurrentGenerations: 2,
+    maxCustomAgents: 2,
     features: [
       "basic_generation",
       "playtest",
@@ -66,6 +69,7 @@ export const TIER_LIMITS: Record<AccountTier, TierLimits> = {
     maxTokensPerDay: 1000000,
     maxStorageBytes: 1024 * 1024 * 1024,
     concurrentGenerations: 5,
+    maxCustomAgents: 5,
     features: [
       "basic_generation",
       "playtest",
@@ -83,6 +87,7 @@ export const TIER_LIMITS: Record<AccountTier, TierLimits> = {
     maxTokensPerDay: -1,
     maxStorageBytes: -1,
     concurrentGenerations: 20,
+    maxCustomAgents: -1,
     features: ["all"],
   },
 };
