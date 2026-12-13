@@ -204,6 +204,21 @@ export class UserRepository {
     return email.trim().toLowerCase();
   }
 
+  /**
+   * The mutation that removes the user record, or null when the user does not
+   * exist. Lets a caller commit the removal together with other records in one
+   * durable batch instead of as a separate write.
+   */
+  prepareDelete(userId: string): DurableMutation | null {
+    if (!this.getById(userId)) return null;
+    return {
+      operation: "delete",
+      collection: this.collection,
+      id: userId,
+      requireExisting: true,
+    };
+  }
+
   async deleteUserDurable(userId: string): Promise<boolean> {
     const user = this.getById(userId);
     if (!user) return false;

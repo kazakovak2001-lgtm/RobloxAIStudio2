@@ -3,7 +3,10 @@ import express from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { authMiddleware } from "../common/middleware/security";
 import { AuthService } from "../platform/auth/AuthService";
-import { InMemoryStorageProvider } from "../platform/storage/StorageProvider";
+import {
+  InMemoryStorageProvider,
+  type DurableMutation,
+} from "../platform/storage/StorageProvider";
 import { UserRepository } from "../platform/users";
 import { createPlatformRouter } from "../routes/platform";
 import { createProjectRuntime } from "../routes/projects";
@@ -50,6 +53,40 @@ async function tokenFor(
   const prepared = await auth.prepareRegistration(email, "password123", userId);
   await storage.applyDurableBatch(prepared.mutations);
   return prepared.loginResult.token!;
+}
+
+/** tokenFor only writes credentials; give the account a real user record. */
+async function seedUser(
+  storage: InMemoryStorageProvider,
+  id: string,
+  email: string,
+): Promise<void> {
+  const created = await new UserRepository(storage).createDurable({
+    email,
+    displayName: id,
+  });
+  await storage.applyDurableBatch([
+    {
+      operation: "set",
+      collection: "users",
+      id,
+      data: { ...created, id },
+    },
+  ]);
+}
+
+function platformApp(
+  storage: InMemoryStorageProvider,
+  auth: AuthService,
+  runtime: ReturnType<typeof createProjectRuntime>,
+): express.Express {
+  const app = express();
+  app.use(express.json());
+  app.use(
+    "/api/platform",
+    createPlatformRouter({ storage, access: runtime.access, auth }),
+  );
+  return app;
 }
 
 describe("SECURITY-2G-E initial authorization domains", () => {
@@ -245,5 +282,122 @@ describe("SECURITY-2G-E initial authorization domains", () => {
     });
     expect(survivor.status).toBe(200);
     expect(storage.get("users", "owner")).not.toBeNull();
+  });
+  it("removes credentials, sessions and role with the account, and audits it", async () => {
+    const storage = new InMemoryStorageProvider();
+    const auth = new AuthService(storage);
+    const runtime = createProjectRuntime(storage, auth);
+    const ownerToken = await tokenFor(
+      auth,
+      storage,
+      "owner@example.com",
+      "owner",
+    );
+    await seedUser(storage, "owner", "owner@example.com");
+    const base = await listen(platformApp(storage, auth, runtime));
+
+    const deleted = await fetch(`${base}/api/platform/users/owner`, {
+      method: "DELETE",
+      headers: {
+        authorization: `Bearer ${ownerToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+    });
+    expect(deleted.status).toBe(200);
+
+    // The token that authorised the deletion must not outlive the account.
+    expect(await auth.validateToken(ownerToken)).toBeNull();
+    const login = await auth.loginDurable(
+      "owner@example.com",
+      "password123",
+      "owner",
+    );
+    expect(login.success).toBe(false);
+    expect(storage.get("users", "owner")).toBeNull();
+    expect(storage.list("auth_credentials")).toHaveLength(0);
+    expect(storage.list("auth_sessions")).toHaveLength(0);
+    expect(storage.list("auth_refresh_credentials")).toHaveLength(0);
+
+    const audit = storage.list<{ event_type: string; user_id: string }>(
+      "audit_logs",
+    );
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({
+      event_type: "user.deleted",
+      user_id: "owner",
+    });
+  });
+
+  it("does not touch another user's credentials or sessions when deleting an account", async () => {
+    const storage = new InMemoryStorageProvider();
+    const auth = new AuthService(storage);
+    const runtime = createProjectRuntime(storage, auth);
+    const ownerToken = await tokenFor(
+      auth,
+      storage,
+      "owner@example.com",
+      "owner",
+    );
+    const otherToken = await tokenFor(
+      auth,
+      storage,
+      "other@example.com",
+      "other",
+    );
+    await seedUser(storage, "owner", "owner@example.com");
+    await seedUser(storage, "other", "other@example.com");
+    const base = await listen(platformApp(storage, auth, runtime));
+
+    const deleted = await fetch(`${base}/api/platform/users/owner`, {
+      method: "DELETE",
+      headers: {
+        authorization: `Bearer ${ownerToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+    });
+    expect(deleted.status).toBe(200);
+
+    expect(await auth.validateToken(otherToken)).not.toBeNull();
+    expect(storage.get("users", "other")).not.toBeNull();
+    expect(storage.list("auth_credentials")).toHaveLength(1);
+  });
+
+  it("leaves the account, its login and its session intact when the batch fails", async () => {
+    class FailingAuditStorage extends InMemoryStorageProvider {
+      override async applyDurableBatch(mutations: readonly DurableMutation[]) {
+        if (mutations.some((m) => m.collection === "audit_logs")) {
+          throw new Error("simulated durable failure");
+        }
+        return super.applyDurableBatch(mutations);
+      }
+    }
+    const storage = new FailingAuditStorage();
+    const auth = new AuthService(storage);
+    const runtime = createProjectRuntime(storage, auth);
+    const ownerToken = await tokenFor(
+      auth,
+      storage,
+      "owner@example.com",
+      "owner",
+    );
+    await seedUser(storage, "owner", "owner@example.com");
+    const base = await listen(platformApp(storage, auth, runtime));
+
+    const failed = await fetch(`${base}/api/platform/users/owner`, {
+      method: "DELETE",
+      headers: {
+        authorization: `Bearer ${ownerToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+    });
+    expect(failed.status).toBeGreaterThanOrEqual(500);
+
+    expect(storage.get("users", "owner")).not.toBeNull();
+    expect(storage.list("auth_credentials")).toHaveLength(1);
+    expect(await auth.validateToken(ownerToken)).not.toBeNull();
+    expect(storage.list("audit_logs")).toHaveLength(0);
   });
 });

@@ -529,26 +529,23 @@ export function createPlatformRouter({
     try {
       const userId = req.params.id;
 
-      // Delete API keys owned by this user
-      const apiKeyStore = getApiKeyStore();
-      const keys = apiKeyStore.list();
-      const userKeys = keys.filter(
-        (key) => key.ownerId === userId && !key.revokedAt,
-      );
-
-      // Revoke all user's API keys
-      for (const key of userKeys) {
-        await apiKeyStore.revokeDurable(key.id);
-      }
-
-      // Delete user
-      const deleted = await users.deleteUserDurable(userId);
-      if (!deleted) {
+      // Resolve the account first: a missing account must not revoke anything.
+      const removeUser = users.prepareDelete(userId);
+      if (!removeUser) {
         res.status(404).json({ success: false, error: "User not found" });
         return;
       }
 
-      // Audit log entry for account deletion
+      // API keys live in their own store; revoking is idempotent, so a retry
+      // after a failed batch below is safe.
+      const apiKeyStore = getApiKeyStore();
+      const userKeys = apiKeyStore
+        .list()
+        .filter((key) => key.ownerId === userId && !key.revokedAt);
+      for (const key of userKeys) {
+        await apiKeyStore.revokeDurable(key.id);
+      }
+
       const auditEntry = {
         id: `audit-${randomBytes(8).toString("hex")}`,
         event_type: "user.deleted",
@@ -558,7 +555,21 @@ export function createPlatformRouter({
           apiKeysRevoked: userKeys.length,
         },
       };
-      await storage.setDurable("audit_logs", auditEntry.id, auditEntry);
+
+      // One durable batch: the user record, every credential, role, session and
+      // refresh credential of that user, and the audit entry. Either the account
+      // is gone with its logins and the audit is written, or nothing changed.
+      await storage.applyDurableBatch([
+        removeUser,
+        ...auth.prepareAccountRemoval(userId),
+        {
+          operation: "set",
+          collection: "audit_logs",
+          id: auditEntry.id,
+          data: auditEntry,
+          requireAbsent: true,
+        },
+      ]);
 
       res.json({
         success: true,

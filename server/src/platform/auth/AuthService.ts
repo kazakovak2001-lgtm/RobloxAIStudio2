@@ -220,6 +220,53 @@ export class AuthService {
     return true;
   }
 
+  /**
+   * Mutations that remove every authentication record of one user: the stored
+   * credentials, the role, each live session and each session's refresh
+   * credential. The caller applies them in the same durable batch as the user
+   * record removal, so an account is never left half-deleted with a token or a
+   * password that still works.
+   *
+   * Records are resolved by the stored `userId`, not by a caller-supplied
+   * email, so the removal cannot reach another user's credentials.
+   */
+  prepareAccountRemoval(userId: string): DurableMutation[] {
+    const mutations: DurableMutation[] = [];
+    for (const credentials of this.storage.list<StoredCredentials>(
+      CREDENTIALS_COLLECTION,
+      (item) => item.userId === userId,
+    )) {
+      mutations.push({
+        operation: "delete",
+        collection: CREDENTIALS_COLLECTION,
+        id: this.normalizeEmail(credentials.email),
+      });
+    }
+    mutations.push({
+      operation: "delete",
+      collection: ROLES_COLLECTION,
+      id: userId,
+    });
+    for (const session of this.storage.list<StoredAuthSession>(
+      SESSIONS_COLLECTION,
+      (item) => item.userId === userId,
+    )) {
+      if (this.isRefreshDigest(session.refreshTokenDigest)) {
+        mutations.push({
+          operation: "delete",
+          collection: REFRESH_CREDENTIALS_COLLECTION,
+          id: session.refreshTokenDigest,
+        });
+      }
+      mutations.push({
+        operation: "delete",
+        collection: SESSIONS_COLLECTION,
+        id: session.token,
+      });
+    }
+    return mutations;
+  }
+
   async validateToken(token: string): Promise<AuthSession | null> {
     const session = this.storage.get<StoredAuthSession>(
       SESSIONS_COLLECTION,
