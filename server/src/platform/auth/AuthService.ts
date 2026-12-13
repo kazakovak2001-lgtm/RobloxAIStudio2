@@ -267,6 +267,33 @@ export class AuthService {
     return mutations;
   }
 
+  /**
+   * Whether `password` is the current password of `userId`. The credentials are
+   * resolved by the stored `userId`, never by a caller supplied email, so a
+   * password can only ever be checked against its own account. A user without
+   * stored credentials, or with several, does not verify: when ownership of the
+   * credential is not provable the answer is no.
+   */
+  async verifyPasswordForUser(
+    userId: string,
+    password: string,
+  ): Promise<boolean> {
+    const owned = this.storage.list<StoredCredentials>(
+      CREDENTIALS_COLLECTION,
+      (item) => item.userId === userId,
+    );
+    if (owned.length !== 1) return false;
+    const { passwordHash } = owned[0];
+    if (this.isLegacyHash(passwordHash)) {
+      const supplied = createHash("sha256").update(password).digest();
+      const stored = Buffer.from(passwordHash, "hex");
+      return (
+        stored.length === supplied.length && timingSafeEqual(stored, supplied)
+      );
+    }
+    return bcrypt.compare(password, passwordHash);
+  }
+
   async validateToken(token: string): Promise<AuthSession | null> {
     const session = this.storage.get<StoredAuthSession>(
       SESSIONS_COLLECTION,

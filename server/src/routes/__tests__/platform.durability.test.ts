@@ -11,6 +11,7 @@ import {
 } from "../../platform/storage/StorageProvider";
 import type { ProjectAccessControl } from "../projects";
 import { createPlatformRouter } from "../platform";
+import { AuthService } from "../../platform/auth/AuthService";
 import { configureApiKeyStore } from "../../common/middleware/security";
 
 class ControlledMutationStorage extends InMemoryStorageProvider {
@@ -49,6 +50,7 @@ async function withServer<T>(
   storage: ControlledMutationStorage,
   userId: string,
   callback: (baseUrl: string) => Promise<T>,
+  auth?: AuthService,
 ): Promise<T> {
   // Configure API key store with the same storage provider
   configureApiKeyStore(storage);
@@ -57,7 +59,7 @@ async function withServer<T>(
   app.use(express.json());
   app.use(
     "/platform",
-    createPlatformRouter({ storage, access: access(userId) }),
+    createPlatformRouter({ storage, access: access(userId), auth }),
   );
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -196,21 +198,34 @@ describe("platform user durable HTTP acknowledgement", () => {
       displayName: "DeleteMe",
     });
 
-    await withServer(storage, user.id, async (baseUrl) => {
-      const result = await mutation<{
-        success: boolean;
-        data: { deleted: boolean; apiKeysRevoked: number };
-      }>(`${baseUrl}/users/${user.id}`, "DELETE", {
-        confirmationCode: "DELETE-MY-ACCOUNT",
-      });
+    const auth = new AuthService(storage);
+    await auth.registerDurable(
+      "deleteme@example.com",
+      "correct horse battery",
+      user.id,
+    );
 
-      expect(result.status).toBe(200);
-      expect(result.body.success).toBe(true);
-      expect(result.body.data.deleted).toBe(true);
-      expect(result.body.data.apiKeysRevoked).toBe(0);
+    await withServer(
+      storage,
+      user.id,
+      async (baseUrl) => {
+        const result = await mutation<{
+          success: boolean;
+          data: { deleted: boolean; apiKeysRevoked: number };
+        }>(`${baseUrl}/users/${user.id}`, "DELETE", {
+          confirmationCode: "DELETE-MY-ACCOUNT",
+          password: "correct horse battery",
+        });
 
-      // Verify user is deleted
-      expect(users.getById(user.id)).toBeNull();
-    });
+        expect(result.status).toBe(200);
+        expect(result.body.success).toBe(true);
+        expect(result.body.data.deleted).toBe(true);
+        expect(result.body.data.apiKeysRevoked).toBe(0);
+
+        // Verify user is deleted
+        expect(users.getById(user.id)).toBeNull();
+      },
+      auth,
+    );
   });
 });

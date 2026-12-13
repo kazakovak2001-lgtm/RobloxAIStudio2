@@ -85,6 +85,24 @@ export function createRateLimiter() {
 
 export const rateLimiter = createRateLimiter();
 
+/**
+ * Brute-force protection for account deletion, which re-checks the password.
+ * Separate from the login limiter so the two cannot exhaust each other's
+ * budget; only failed attempts (status 400 and above) are counted.
+ */
+export const createAccountDeletionRateLimiter = () =>
+  rateLimit({
+    windowMs: 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    message: {
+      success: false,
+      error: "Too many attempts. Please try again later.",
+    },
+  });
+
 /** Brute-force protection for the public login endpoint. */
 export const loginRateLimiter = rateLimit({
   windowMs: 60 * 1000,
