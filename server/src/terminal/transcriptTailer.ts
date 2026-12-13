@@ -15,12 +15,13 @@
 
 import {
   closeSync,
+  constants,
   lstatSync,
   openSync,
   readdirSync,
   readSync,
   realpathSync,
-  statSync,
+  fstatSync,
 } from "node:fs";
 import path from "node:path";
 import { parseTranscriptLine, type TranscriptEntry } from "./transcriptParser";
@@ -161,18 +162,32 @@ export class TranscriptTailer {
   }
 
   private readNew(file: string): void {
-    const size = statSync(file).size;
-    if (size < this.offset) {
-      // The file was truncated or replaced: start it over.
-      this.offset = 0;
-      this.pending = Buffer.alloc(0);
-    }
-    if (size === this.offset) return;
-    const length = Math.min(size - this.offset, MAX_READ_PER_POLL);
-    const buffer = Buffer.alloc(length);
-    const fd = openSync(file, "r");
-    let read = 0;
+    // Open first and take every decision from the descriptor, so the file
+    // cannot be swapped between a check and the read (no check-then-use).
+    let fd: number;
     try {
+      fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    } catch {
+      return; // Vanished or refused: try again on the next poll.
+    }
+    let read = 0;
+    let buffer: Buffer;
+    try {
+      const stat = fstatSync(fd);
+      if (!stat.isFile()) {
+        this.rejected.add(file);
+        this.file = null;
+        return;
+      }
+      const size = stat.size;
+      if (size < this.offset) {
+        // The file was truncated or replaced: start it over.
+        this.offset = 0;
+        this.pending = Buffer.alloc(0);
+      }
+      if (size === this.offset) return;
+      const length = Math.min(size - this.offset, MAX_READ_PER_POLL);
+      buffer = Buffer.alloc(length);
       read = readSync(fd, buffer, 0, length, this.offset);
     } finally {
       closeSync(fd);
