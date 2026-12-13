@@ -728,6 +728,10 @@ server/src/__tests__/studio2fa.receipt-verification.test.ts
 server/src/__tests__/studioIntegration.test.ts
 server/src/__tests__/support/robloxStub.lua
 server/src/__tests__/support/studioPluginHarness.ts
+server/src/__tests__/terminal.factory.test.ts
+server/src/__tests__/terminal.sessions.test.ts
+server/src/__tests__/terminal.socket.test.ts
+server/src/__tests__/terminal.transcript.test.ts
 server/src/__tests__/testevidence1.auth-event-loop.test.ts
 server/src/__tests__/world1a.cross-artifact-validation.test.ts
 server/src/__tests__/world1b.receipt-verification.test.ts
@@ -1302,6 +1306,15 @@ server/src/studio/v2/sync/__tests__/SyncValidator.pbt.test.ts
 server/src/studio/v2/sync/__tests__/SyncValidator.unit.test.ts
 server/src/studio/v2/sync/__tests__/smoke.test.ts
 server/src/studio/v2/sync/index.ts
+server/src/terminal/PtySessionManager.ts
+server/src/terminal/index.ts
+server/src/terminal/lydellPtyFactory.ts
+server/src/terminal/ptyTypes.ts
+server/src/terminal/terminalConfig.ts
+server/src/terminal/terminalSocket.ts
+server/src/terminal/transcriptParser.ts
+server/src/terminal/transcriptTailer.ts
+server/src/terminal/workspacePath.ts
 server/src/types/ai.ts
 server/src/types/blueprint.ts
 server/src/types/game-generation-result.ts
