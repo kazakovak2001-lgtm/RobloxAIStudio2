@@ -52,7 +52,7 @@
     },
     "api": {
       "description": "HTTP, platform and composition-facing adapters",
-      "modules": ["api", "platform", "projects", "routes"],
+      "modules": ["api", "platform", "projects", "routes", "terminal"],
       "canImportFrom": ["core", "shared", "domains", "infrastructure"]
     },
     "shared": {
@@ -209,6 +209,10 @@
     "studio": {
       "path": "server/src/studio",
       "layer": "domains"
+    },
+    "terminal": {
+      "path": "server/src/terminal",
+      "layer": "api"
     },
     "types": {
       "path": "server/src/types",

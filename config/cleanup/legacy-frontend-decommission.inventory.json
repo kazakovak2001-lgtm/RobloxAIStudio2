@@ -428,7 +428,8 @@
           "scripts/cutover/verify-composed-release.mjs",
           "server/src/__tests__/realtime-room-isolation.test.ts",
           "server/src/__tests__/secrt1a.realtime-tenancy.test.ts",
-          "server/src/__tests__/secrt1b.trace-tenancy.test.ts"
+          "server/src/__tests__/secrt1b.trace-tenancy.test.ts",
+          "server/src/__tests__/terminal.socket.test.ts"
         ],
         "reason": "required by composed HTTPS release Socket.IO verification"
       }

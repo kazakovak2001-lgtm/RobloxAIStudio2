@@ -834,6 +834,10 @@
 │   │   │   ├── support
 │   │   │   │   ├── robloxStub.lua
 │   │   │   │   └── studioPluginHarness.ts
+│   │   │   ├── terminal.factory.test.ts
+│   │   │   ├── terminal.sessions.test.ts
+│   │   │   ├── terminal.socket.test.ts
+│   │   │   ├── terminal.transcript.test.ts
 │   │   │   ├── testevidence1.auth-event-loop.test.ts
 │   │   │   ├── world1a.cross-artifact-validation.test.ts
 │   │   │   ├── world1b.receipt-verification.test.ts
@@ -1587,6 +1591,16 @@
 │   │   │           ├── ProjectSyncManager.ts
 │   │   │           ├── SyncTypes.ts
 │   │   │           └── SyncValidator.ts
+│   │   ├── terminal
+│   │   │   ├── index.ts
+│   │   │   ├── lydellPtyFactory.ts
+│   │   │   ├── PtySessionManager.ts
+│   │   │   ├── ptyTypes.ts
+│   │   │   ├── terminalConfig.ts
+│   │   │   ├── terminalSocket.ts
+│   │   │   ├── transcriptParser.ts
+│   │   │   ├── transcriptTailer.ts
+│   │   │   └── workspacePath.ts
 │   │   ├── types
 │   │   │   ├── ai.ts
 │   │   │   ├── blueprint.ts
