@@ -373,9 +373,13 @@ export class StoragePipelineStore implements PipelineStore {
         {
           operation: "set",
           collection: PIPELINE_RECOVERY_CLAIMS,
-          id: interrupted.pipelineId,
+          // PIPELINE-1 E: composite claim id mirrors the AutonomousSession
+          // pattern. The second concurrent recovery sees the first claim's
+          // id already present and is fenced by `requireAbsent: true`.
+          id: `${interrupted.pipelineId}:${interrupted.recoveryCount}`,
           data: {
             pipelineId: interrupted.pipelineId,
+            recoveryCount: interrupted.recoveryCount,
             interruptedAt: interrupted.finishedAt,
           },
           requireAbsent: true,
@@ -410,6 +414,10 @@ export class StoragePipelineStore implements PipelineStore {
     interrupted.status = "failed";
     interrupted.finishedAt = interruptedAt;
     interrupted.currentStage = null;
+    // PIPELINE-1 E: each recovery restart increments the generation counter
+    // so the next restart's claim ID differs and `requireAbsent` fences
+    // a second concurrent recovery. Mirrors AutonomousSession pattern.
+    interrupted.recoveryCount += 1;
     for (const stage of interrupted.stages) {
       if (stage.status !== "running") continue;
       stage.status = "failed";
