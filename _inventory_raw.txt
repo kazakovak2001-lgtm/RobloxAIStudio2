@@ -590,6 +590,7 @@ server/src/__tests__/ci.ollama-test-double.test.ts
 server/src/__tests__/conceptRoute.lifecycle.test.ts
 server/src/__tests__/core1b.persistence.test.ts
 server/src/__tests__/core1b.postgres.integration.test.ts
+server/src/__tests__/csrfGuard.test.ts
 server/src/__tests__/cutover1c.origin-policy.test.ts
 server/src/__tests__/definechat1.blueprint-proposals.test.ts
 server/src/__tests__/definechat1.proposal-routes.test.ts
@@ -805,6 +806,7 @@ server/src/cloud/NetworkJobRouter.ts
 server/src/cloud/RemoteWorkerClient.ts
 server/src/cloud/secrets/GCPSecretProvider.ts
 server/src/common/middleware/cookies.ts
+server/src/common/middleware/csrfGuard.ts
 server/src/common/middleware/errorHandler.ts
 server/src/common/middleware/security.ts
 server/src/common/runtime/networkShutdown.ts
