@@ -160,10 +160,11 @@ import { createCsrfGuard } from "./common/middleware/csrfGuard";
 configureApiKeyStore(storageProvider);
 app.use(securityHeaders);
 app.use(corsMiddleware);
-// CSRF-GUARD-1. Origin validation for cookie-authenticated unsafe requests.
-// CSRF_GUARD_MODE: off | log (default, report only) | enforce.
-app.use(createCsrfGuard());
 app.use(rateLimiter);
+// CSRF-GUARD-1. Origin validation for cookie-authenticated unsafe requests.
+// CSRF_GUARD_MODE: off | log (default, report only) | enforce. It runs after
+// the rate limiter so log mode cannot be turned into an unthrottled log flood.
+app.use(createCsrfGuard());
 app.use(requestLogger);
 app.use(authMiddleware);
 app.use((req, res, next) => {

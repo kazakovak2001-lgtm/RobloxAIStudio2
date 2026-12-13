@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import { createServer, type Server } from "node:http";
+import path from "node:path";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -212,5 +214,33 @@ describe("CSRF-GUARD-1 modes", () => {
     expect(resolveCsrfGuardMode({ CSRF_GUARD_MODE: " enforce " })).toBe(
       "enforce",
     );
+  });
+});
+
+describe("CSRF-GUARD-1 is mounted in the application", () => {
+  // The behavioural tests above build their own app, so they cannot notice if
+  // index.ts stops mounting the guard or mounts it where it cannot work. Pin
+  // the mount and its place in the middleware chain from the source.
+  const source = fs.readFileSync(
+    path.resolve(__dirname, "../index.ts"),
+    "utf8",
+  );
+  const position = (needle: string): number => {
+    const first = source.indexOf(needle);
+    expect(first, `${needle} must be mounted`).toBeGreaterThanOrEqual(0);
+    expect(source.indexOf(needle, first + 1), `${needle} once`).toBe(-1);
+    return first;
+  };
+
+  it("mounts the guard once, after cookies are parsed and CORS and rate limiting ran", () => {
+    const cookies = position("app.use(cookieParser());");
+    const cors = position("app.use(corsMiddleware);");
+    const limiter = position("app.use(rateLimiter);");
+    const guard = position("app.use(createCsrfGuard());");
+    const auth = position("app.use(authMiddleware);");
+    expect(cookies).toBeLessThan(cors);
+    expect(cors).toBeLessThan(limiter);
+    expect(limiter).toBeLessThan(guard);
+    expect(guard).toBeLessThan(auth);
   });
 });
