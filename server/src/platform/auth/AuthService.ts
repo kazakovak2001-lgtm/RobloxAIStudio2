@@ -272,7 +272,8 @@ export class AuthService {
    * resolved by the stored `userId`, never by a caller supplied email, so a
    * password can only ever be checked against its own account. A user without
    * stored credentials, or with several, does not verify: when ownership of the
-   * credential is not provable the answer is no.
+   * credential is not provable the answer is no. The same holds for a credential
+   * still stored as a legacy SHA-256 hash.
    */
   async verifyPasswordForUser(
     userId: string,
@@ -284,13 +285,11 @@ export class AuthService {
     );
     if (owned.length !== 1) return false;
     const { passwordHash } = owned[0];
-    if (this.isLegacyHash(passwordHash)) {
-      const supplied = createHash("sha256").update(password).digest();
-      const stored = Buffer.from(passwordHash, "hex");
-      return (
-        stored.length === supplied.length && timingSafeEqual(stored, supplied)
-      );
-    }
+    // A legacy SHA-256 hash is not verified here: no new code compares a
+    // password with that scheme. loginDurable upgrades it to bcrypt on the next
+    // successful sign-in, after which this check works. Until then the answer
+    // is no, which fails closed.
+    if (this.isLegacyHash(passwordHash)) return false;
     return bcrypt.compare(password, passwordHash);
   }
 

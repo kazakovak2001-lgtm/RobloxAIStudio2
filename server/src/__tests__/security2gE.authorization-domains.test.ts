@@ -491,6 +491,41 @@ describe("SECURITY-2G-E initial authorization domains", () => {
       ).toBe(false);
     });
 
+    it("fails closed for a legacy hash until the next sign-in upgrades it", async () => {
+      const storage = new InMemoryStorageProvider();
+      const auth = new AuthService(storage);
+      await storage.applyDurableBatch([
+        {
+          operation: "set",
+          collection: "auth_credentials",
+          id: "legacy@example.com",
+          data: {
+            email: "legacy@example.com",
+            userId: "legacy",
+            // sha256("old-secret"), the scheme this account was created with.
+            passwordHash:
+              "5d865deae06fbd34fe9ce848f3e5fc4368f2f612b18aef47f29f2164563a0140",
+          },
+        },
+      ]);
+      expect(await auth.verifyPasswordForUser("legacy", "old-secret")).toBe(
+        false,
+      );
+      const login = await auth.loginDurable(
+        "legacy@example.com",
+        "old-secret",
+        "legacy",
+      );
+      expect(login.success).toBe(true);
+      expect(await auth.verifyPasswordForUser("legacy", "old-secret")).toBe(
+        true,
+      );
+      expect(await auth.verifyPasswordForUser("legacy", "wrong")).toBe(false);
+      expect(await auth.verifyPasswordForUser("nobody", "old-secret")).toBe(
+        false,
+      );
+    }, 30_000);
+
     it("deletes with the right password and leaves the other user alone", async () => {
       const { storage, remove } = await setup();
       expect((await remove("password123")).status).toBe(200);
