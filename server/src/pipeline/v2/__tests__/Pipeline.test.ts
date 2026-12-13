@@ -5,6 +5,7 @@ import {
   STAGE_ORDER,
   STAGE_AGENT_MAP,
   createPipelineState,
+  type PipelineState,
 } from "../PipelineStage";
 import type { PipelineEventData } from "../PipelineEvents";
 import { InMemoryPipelineStore } from "../store/InMemoryPipelineStore";
@@ -263,6 +264,7 @@ describe("PipelineStage", () => {
     expect(state.status).toBe("pending");
     expect(state.stages.length).toBe(14);
     expect(state.completedStages).toHaveLength(0);
+    expect(state.recoveryCount).toBe(0);
   });
 });
 
@@ -281,3 +283,145 @@ describe("PipelineEventEmitterV2", () => {
     expect(emitter.getHistory().length).toBe(1);
   });
 });
+
+describe("PIPELINE-1 A: persistenceError separation", () => {
+  it("records execution failure without a persistenceError", async () => {
+    const engine = new PipelineEngine();
+    const result = await engine.run(
+      "persist-fail-exec",
+      { name: "Execution fail" },
+      failingExecutor,
+    );
+    expect(result.state.status).toBe("failed");
+    expect(result.state.persistenceError).toBeUndefined();
+  });
+
+  it("records a terminal save failure as a persistenceError via lastAttempted capture", async () => {
+    const store = new TerminalRejectingPipelineStore();
+    const engine = new PipelineEngine({ store });
+    const pipelineId = await engine.startAsync(
+      "persist-fail-project",
+      { name: "Terminal save fail" },
+      mockExecutor,
+    );
+    // Wait a bit for async operations to complete
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The terminal save is rejected on purpose.
+    // The engine's catch handler attempts to save with persistenceError set,
+    // and the store captures the state before rejecting.
+    console.log("lastAttempted after wait:", store.lastAttempted);
+    console.log("engineState after wait:", engine.getState(pipelineId));
+    expect(store.lastAttempted?.pipelineId).toBe(pipelineId);
+    expect(store.lastAttempted?.status).toBe("completed");
+    expect(store.lastAttempted?.persistenceError).toContain(
+      "Injected terminal save rejection",
+    );
+    // The persisted store still shows "running" (last successful save)
+    expect(engine.getState(pipelineId)?.status).toBe("running");
+  });
+});
+
+class TerminalRejectingPipelineStore extends InMemoryPipelineStore {
+  lastAttempted: PipelineState | null = null;
+  override async save(state: PipelineState): Promise<void> {
+    if (state.status === "completed" || state.status === "cancelled") {
+      this.lastAttempted = state;
+      throw new Error("Injected terminal save rejection");
+    }
+    return super.save(state);
+  }
+}
+
+describe("PIPELINE-1 A: run() persistence error (full pipeline)", () => {
+  it("run() records persistenceError when final save fails after completion", async () => {
+    // This test verifies the `run()` method's persistence error handling.
+    // When the run completes successfully but the final durable save fails,
+    // the state should record persistenceError and remain "completed".
+    const store = new TerminalRejectingPipelineStoreForRun();
+    const engine = new PipelineEngine({ store });
+
+    const result = await engine.run(
+      "persist-fail-run-project",
+      { name: "Test" },
+      mockExecutor,
+    );
+
+    // The result should show the pipeline completed
+    expect(result.state.status).toBe("completed");
+    // And a persistence error should be recorded
+    expect(result.state.persistenceError).toContain(
+      "Injected terminal save rejection",
+    );
+    // The last attempted state should capture this
+    expect(store.lastAttempted?.status).toBe("completed");
+    expect(store.lastAttempted?.persistenceError).toContain(
+      "Injected terminal save rejection",
+    );
+  });
+
+  it("run() does not record persistenceError when execution fails", async () => {
+    const store = new TerminalRejectingPipelineStore();
+    const engine = new PipelineEngine({ store });
+
+    const result = await engine.run(
+      "persist-fail-exec-project",
+      { name: "Fail" },
+      failingExecutor,
+    );
+
+    // The pipeline should fail without a persistence error
+    expect(result.state.status).toBe("failed");
+    expect(result.state.persistenceError).toBeUndefined();
+  });
+});
+
+class TerminalRejectingPipelineStoreForRun extends InMemoryPipelineStore {
+  lastAttempted: PipelineState | null = null;
+  override async save(state: PipelineState): Promise<void> {
+    // Reject on completed/cancelled status to test persistence errors
+    if (state.status === "completed" || state.status === "cancelled") {
+      this.lastAttempted = structuredClone(state);
+      throw new Error("Injected terminal save rejection");
+    }
+    return super.save(state);
+  }
+}
+
+describe("PIPELINE-1 A: startAsync() with persistence error", () => {
+  it("records a terminal save failure as a persistenceError via captured state", async () => {
+    // This test verifies that when the final save fails in startAsync(),
+    // the persistenceError is recorded in state and captured via the store.
+    const store = new CapturingRejectingPipelineStore();
+    const engine = new PipelineEngine({ store });
+    const pipelineId = await engine.startAsync(
+      "persist-fail-project",
+      { name: "Terminal save fail" },
+      mockExecutor,
+    );
+    // The terminal save is rejected on purpose after capturing state.
+    // The engine's catch handler attempts to save with persistenceError set,
+    // and the store captures the state before rejecting.
+    await vi.waitFor(() => {
+      expect(store.capturedState?.pipelineId).toBe(pipelineId);
+    });
+    expect(store.capturedState?.status).toBe("completed");
+    expect(store.capturedState?.persistenceError).toContain(
+      "Injected terminal save rejection",
+    );
+    // The persisted store still shows "running" (last successful save before terminal)
+    expect(engine.getState(pipelineId)?.status).toBe("running");
+  });
+});
+
+class CapturingRejectingPipelineStore extends InMemoryPipelineStore {
+  capturedState: PipelineState | null = null;
+  override async save(state: PipelineState): Promise<void> {
+    // Allow intermediate saves (pending, running, etc.)
+    if (state.status === "pending" || state.status === "running") {
+      return super.save(state);
+    }
+    // Terminal state (completed/cancelled): capture and reject
+    this.capturedState = structuredClone(state);
+    throw new Error("Injected terminal save rejection");
+  }
+}

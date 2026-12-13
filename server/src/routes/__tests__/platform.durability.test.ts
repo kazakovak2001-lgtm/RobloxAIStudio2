@@ -11,6 +11,7 @@ import {
 } from "../../platform/storage/StorageProvider";
 import type { ProjectAccessControl } from "../projects";
 import { createPlatformRouter } from "../platform";
+import { configureApiKeyStore } from "../../common/middleware/security";
 
 class ControlledMutationStorage extends InMemoryStorageProvider {
   rejectSet = false;
@@ -49,6 +50,9 @@ async function withServer<T>(
   userId: string,
   callback: (baseUrl: string) => Promise<T>,
 ): Promise<T> {
+  // Configure API key store with the same storage provider
+  configureApiKeyStore(storage);
+
   const app = express();
   app.use(express.json());
   app.use(
@@ -68,19 +72,19 @@ async function withServer<T>(
   }
 }
 
-async function mutation(
+async function mutation<T = Record<string, unknown>>(
   url: string,
-  method: "POST" | "PATCH",
-  body: Record<string, unknown>,
-): Promise<{ status: number; body: Record<string, unknown> }> {
+  method: "POST" | "PATCH" | "DELETE" | "GET",
+  body?: Record<string, unknown>,
+): Promise<{ status: number; body: T }> {
   const response = await fetch(url, {
     method,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    ...(body ? { body: JSON.stringify(body) } : {}),
   });
   return {
     status: response.status,
-    body: (await response.json()) as Record<string, unknown>,
+    body: (await response.json()) as T,
   };
 }
 
@@ -147,6 +151,66 @@ describe("platform user durable HTTP acknowledgement", () => {
         },
       });
       expect(users.getById(user.id)).toEqual(user);
+    });
+  });
+
+  it("requires confirmation code for user deletion", async () => {
+    const storage = new ControlledMutationStorage();
+    const users = new UserRepository(storage);
+    const user = await users.createDurable({
+      email: "todelete@example.com",
+      displayName: "ToDelete",
+    });
+
+    await withServer(storage, user.id, async (baseUrl) => {
+      // Test without confirmation code
+      const result1 = await mutation<{ success: boolean; error: string }>(
+        `${baseUrl}/users/${user.id}`,
+        "DELETE",
+        {},
+      );
+      expect(result1.status).toBe(400);
+      expect(result1.body.error).toBe(
+        "Confirmation code required for account deletion",
+      );
+
+      // Test with wrong confirmation code
+      const result2 = await mutation<{ success: boolean; error: string }>(
+        `${baseUrl}/users/${user.id}`,
+        "DELETE",
+        { confirmationCode: "wrong-code" },
+      );
+      expect(result2.status).toBe(400);
+      expect(result2.body.error).toContain("Invalid confirmation code");
+
+      // Verify user still exists
+      expect(users.getById(user.id)).not.toBeNull();
+    });
+  });
+
+  it("deletes user with valid confirmation code", async () => {
+    const storage = new ControlledMutationStorage();
+    const users = new UserRepository(storage);
+    const user = await users.createDurable({
+      email: "deleteme@example.com",
+      displayName: "DeleteMe",
+    });
+
+    await withServer(storage, user.id, async (baseUrl) => {
+      const result = await mutation<{
+        success: boolean;
+        data: { deleted: boolean; apiKeysRevoked: number };
+      }>(`${baseUrl}/users/${user.id}`, "DELETE", {
+        confirmationCode: "DELETE-MY-ACCOUNT",
+      });
+
+      expect(result.status).toBe(200);
+      expect(result.body.success).toBe(true);
+      expect(result.body.data.deleted).toBe(true);
+      expect(result.body.data.apiKeysRevoked).toBe(0);
+
+      // Verify user is deleted
+      expect(users.getById(user.id)).toBeNull();
     });
   });
 });

@@ -356,6 +356,7 @@ const overrides = new Map<
   ...[
     ["GET /users/:id", "user.self.read"],
     ["PATCH /users/:id", "user.self.update"],
+    ["DELETE /users/:id", "user.self.delete"],
     ["GET /users/:id/preferences", "user.preferences.read"],
     ["PUT /users/:id/preferences", "user.preferences.update"],
     ["GET /users/:id/limits", "user.limits.read"],
@@ -1422,6 +1423,24 @@ const overrides = new Map<
           "platform-agent-registry",
           platformRemainingScopeEvidence,
           platformRemainingScopeEvidence,
+        ),
+      ] as const,
+  ),
+  ...[
+    ["POST /api-keys", "user.api-keys.create"],
+    ["GET /api-keys", "user.api-keys.read"],
+    ["DELETE /api-keys/:id", "user.api-keys.revoke"],
+  ].map(
+    ([operation, capability]) =>
+      [
+        `rest|server/src/routes/platform.ts|${operation}`,
+        classified(
+          "user-self",
+          "user-session",
+          capability,
+          "user-self-api-key-scopes",
+          userSelfEvidence,
+          userSelfEvidence,
         ),
       ] as const,
   ),
