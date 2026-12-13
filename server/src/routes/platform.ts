@@ -22,6 +22,7 @@ import {
 } from "../common/middleware/cookies";
 import type { ProjectAccessControl } from "./projects";
 import {
+  createAccountDeletionRateLimiter,
   loginRateLimiter,
   requireApiKeyCapability,
   getApiKeyStore,
@@ -50,6 +51,8 @@ export function createPlatformRouter({
   auth: providedAuth,
 }: PlatformRouterDependencies): Router {
   const router = Router();
+  // One limiter per router, so its counters belong to this router instance.
+  const deletionRateLimiter = createAccountDeletionRateLimiter();
   const users = new UserRepository(storage);
   const auth = providedAuth ?? authService;
   const versions = new VersionHistoryRepository();
@@ -501,9 +504,9 @@ export function createPlatformRouter({
     res.json({ success: true, data: check });
   });
 
-  router.delete("/users/:id", async (req, res) => {
+  router.delete("/users/:id", deletionRateLimiter, async (req, res) => {
     if (!(await requireSelf(req, res, req.params.id))) return;
-    const { confirmationCode } = req.body ?? {};
+    const { confirmationCode, password } = req.body ?? {};
 
     // Require 2FA confirmation code for account deletion
     if (!confirmationCode || typeof confirmationCode !== "string") {
@@ -526,8 +529,35 @@ export function createPlatformRouter({
       return;
     }
 
+    // Re-authentication. The typed phrase above only guards against a slip of
+    // the mouse; the password is what a stolen session cannot supply.
+    if (typeof password !== "string" || password === "") {
+      res.status(400).json({
+        success: false,
+        error: "Current password required for account deletion",
+      });
+      return;
+    }
+
     try {
       const userId = req.params.id;
+
+      if (!(await auth.verifyPasswordForUser(userId, password))) {
+        // A refused attempt is evidence of abuse, so it is recorded durably.
+        // The audit write must not change the answer the caller gets.
+        const refusal = {
+          id: `audit-${randomBytes(8).toString("hex")}`,
+          event_type: "user.deletion_refused",
+          user_id: userId,
+          created_at: new Date().toISOString(),
+          details: { reason: "password_mismatch" },
+        };
+        await storage
+          .setDurable("audit_logs", refusal.id, refusal)
+          .catch(() => undefined);
+        res.status(403).json({ success: false, error: "Invalid credentials" });
+        return;
+      }
 
       // Resolve the account first: a missing account must not revoke anything.
       const removeUser = users.prepareDelete(userId);

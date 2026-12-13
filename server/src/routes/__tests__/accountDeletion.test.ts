@@ -77,13 +77,23 @@ describe("Account Deletion", () => {
       expect(body.error).toContain("Invalid confirmation code");
     });
 
-    it("accepts with correct confirmation code", async () => {
+    it("requires the current password", async () => {
       const { status, body } = await del("/platform/users/test-user-id", {
         confirmationCode: "DELETE-MY-ACCOUNT",
       });
-      expect(status).toBe(404); // User doesn't exist yet, but auth passed
+      expect(status).toBe(400);
       expect(body.success).toBe(false);
-      expect(body.error).toBe("User not found");
+      expect(body.error).toContain("Current password required");
+    });
+
+    it("refuses a password for an account that has no credentials, without saying so", async () => {
+      const { status, body } = await del("/platform/users/test-user-id", {
+        confirmationCode: "DELETE-MY-ACCOUNT",
+        password: "anything",
+      });
+      expect(status).toBe(403);
+      expect(body.success).toBe(false);
+      expect(body.error).toBe("Invalid credentials");
     });
   });
 });

@@ -265,14 +265,20 @@ describe("SECURITY-2G-E initial authorization domains", () => {
         authorization: `Bearer ${otherToken}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+      body: JSON.stringify({
+        confirmationCode: "DELETE-MY-ACCOUNT",
+        password: "password123",
+      }),
     });
     expect(foreign.status).toBe(403);
 
     const unauthenticated = await fetch(`${base}/api/platform/users/owner`, {
       method: "DELETE",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+      body: JSON.stringify({
+        confirmationCode: "DELETE-MY-ACCOUNT",
+        password: "password123",
+      }),
     });
     expect(unauthenticated.status).toBe(401);
 
@@ -302,7 +308,10 @@ describe("SECURITY-2G-E initial authorization domains", () => {
         authorization: `Bearer ${ownerToken}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+      body: JSON.stringify({
+        confirmationCode: "DELETE-MY-ACCOUNT",
+        password: "password123",
+      }),
     });
     expect(deleted.status).toBe(200);
 
@@ -355,7 +364,10 @@ describe("SECURITY-2G-E initial authorization domains", () => {
         authorization: `Bearer ${ownerToken}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+      body: JSON.stringify({
+        confirmationCode: "DELETE-MY-ACCOUNT",
+        password: "password123",
+      }),
     });
     expect(deleted.status).toBe(200);
 
@@ -391,7 +403,10 @@ describe("SECURITY-2G-E initial authorization domains", () => {
         authorization: `Bearer ${ownerToken}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ confirmationCode: "DELETE-MY-ACCOUNT" }),
+      body: JSON.stringify({
+        confirmationCode: "DELETE-MY-ACCOUNT",
+        password: "password123",
+      }),
     });
     expect(failed.status).toBeGreaterThanOrEqual(500);
 
@@ -399,5 +414,133 @@ describe("SECURITY-2G-E initial authorization domains", () => {
     expect(storage.list("auth_credentials")).toHaveLength(1);
     expect(await auth.validateToken(ownerToken)).not.toBeNull();
     expect(storage.list("audit_logs")).toHaveLength(0);
+  });
+  describe("account deletion re-authentication", () => {
+    async function setup() {
+      const storage = new InMemoryStorageProvider();
+      const auth = new AuthService(storage);
+      const runtime = createProjectRuntime(storage, auth);
+      const ownerToken = await tokenFor(
+        auth,
+        storage,
+        "owner@example.com",
+        "owner",
+      );
+      await tokenFor(auth, storage, "other@example.com", "other");
+      await seedUser(storage, "owner", "owner@example.com");
+      await seedUser(storage, "other", "other@example.com");
+      const base = await listen(platformApp(storage, auth, runtime));
+      const remove = (password?: unknown) =>
+        fetch(`${base}/api/platform/users/owner`, {
+          method: "DELETE",
+          headers: {
+            authorization: `Bearer ${ownerToken}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            confirmationCode: "DELETE-MY-ACCOUNT",
+            ...(password !== undefined ? { password } : {}),
+          }),
+        });
+      return { storage, auth, ownerToken, remove };
+    }
+
+    it("refuses a session without the password and deletes nothing", async () => {
+      const { storage, auth, ownerToken, remove } = await setup();
+      expect((await remove()).status).toBe(400);
+      expect((await remove("")).status).toBe(400);
+      expect((await remove(12345)).status).toBe(400);
+      expect(storage.get("users", "owner")).not.toBeNull();
+      expect(await auth.validateToken(ownerToken)).not.toBeNull();
+    });
+
+    it("refuses a wrong password, another user's password, and records the refusal", async () => {
+      const { storage, auth, ownerToken, remove } = await setup();
+      const wrong = await remove("not the password");
+      expect(wrong.status).toBe(403);
+      expect(((await wrong.json()) as { error: string }).error).toBe(
+        "Invalid credentials",
+      );
+      // The other account's password is valid for that account, not this one.
+      await auth.registerDurable(
+        "third@example.com",
+        "other-secret-1",
+        "third",
+      );
+      expect((await remove("other-secret-1")).status).toBe(403);
+
+      expect(storage.get("users", "owner")).not.toBeNull();
+      expect(await auth.validateToken(ownerToken)).not.toBeNull();
+      const refusals = storage.list<{ event_type: string; user_id: string }>(
+        "audit_logs",
+      );
+      expect(refusals).toHaveLength(2);
+      for (const entry of refusals) {
+        expect(entry).toMatchObject({
+          event_type: "user.deletion_refused",
+          user_id: "owner",
+        });
+        expect(JSON.stringify(entry)).not.toContain("not the password");
+      }
+      expect(
+        storage
+          .list("audit_logs")
+          .some(
+            (e) => (e as { event_type: string }).event_type === "user.deleted",
+          ),
+      ).toBe(false);
+    });
+
+    it("fails closed for a legacy hash until the next sign-in upgrades it", async () => {
+      const storage = new InMemoryStorageProvider();
+      const auth = new AuthService(storage);
+      await storage.applyDurableBatch([
+        {
+          operation: "set",
+          collection: "auth_credentials",
+          id: "legacy@example.com",
+          data: {
+            email: "legacy@example.com",
+            userId: "legacy",
+            // sha256("old-secret"), the scheme this account was created with.
+            passwordHash:
+              "5d865deae06fbd34fe9ce848f3e5fc4368f2f612b18aef47f29f2164563a0140",
+          },
+        },
+      ]);
+      expect(await auth.verifyPasswordForUser("legacy", "old-secret")).toBe(
+        false,
+      );
+      const login = await auth.loginDurable(
+        "legacy@example.com",
+        "old-secret",
+        "legacy",
+      );
+      expect(login.success).toBe(true);
+      expect(await auth.verifyPasswordForUser("legacy", "old-secret")).toBe(
+        true,
+      );
+      expect(await auth.verifyPasswordForUser("legacy", "wrong")).toBe(false);
+      expect(await auth.verifyPasswordForUser("nobody", "old-secret")).toBe(
+        false,
+      );
+    }, 30_000);
+
+    it("deletes with the right password and leaves the other user alone", async () => {
+      const { storage, remove } = await setup();
+      expect((await remove("password123")).status).toBe(200);
+      expect(storage.get("users", "owner")).toBeNull();
+      expect(storage.get("users", "other")).not.toBeNull();
+    });
+
+    it("stops guessing: after five failures even the right password is throttled", async () => {
+      const { storage, remove } = await setup();
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        expect((await remove(`guess-${attempt}`)).status).toBe(403);
+      }
+      expect((await remove("password123")).status).toBe(429);
+      expect(storage.get("users", "owner")).not.toBeNull();
+      // Five bcrypt comparisons at cost 12 exceed the default 5 s test timeout.
+    }, 30_000);
   });
 });

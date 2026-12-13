@@ -267,6 +267,32 @@ export class AuthService {
     return mutations;
   }
 
+  /**
+   * Whether `password` is the current password of `userId`. The credentials are
+   * resolved by the stored `userId`, never by a caller supplied email, so a
+   * password can only ever be checked against its own account. A user without
+   * stored credentials, or with several, does not verify: when ownership of the
+   * credential is not provable the answer is no. The same holds for a credential
+   * still stored as a legacy SHA-256 hash.
+   */
+  async verifyPasswordForUser(
+    userId: string,
+    password: string,
+  ): Promise<boolean> {
+    const owned = this.storage.list<StoredCredentials>(
+      CREDENTIALS_COLLECTION,
+      (item) => item.userId === userId,
+    );
+    if (owned.length !== 1) return false;
+    const { passwordHash } = owned[0];
+    // A legacy SHA-256 hash is not verified here: no new code compares a
+    // password with that scheme. loginDurable upgrades it to bcrypt on the next
+    // successful sign-in, after which this check works. Until then the answer
+    // is no, which fails closed.
+    if (this.isLegacyHash(passwordHash)) return false;
+    return bcrypt.compare(password, passwordHash);
+  }
+
   async validateToken(token: string): Promise<AuthSession | null> {
     const session = this.storage.get<StoredAuthSession>(
       SESSIONS_COLLECTION,
