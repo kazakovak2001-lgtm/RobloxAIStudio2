@@ -12,7 +12,13 @@ import type { AgentCapability } from "../../agents/contract/agentContract";
  * Umístění custom agenta v pipeline generování.
  * Pozice určují, kde se agent spustí v timeline generování.
  */
-export type PipelinePosition = "requirement" | "planning" | "design" | "architecture" | "generation" | "synthesis";
+export type PipelinePosition =
+  | "requirement"
+  | "planning"
+  | "design"
+  | "architecture"
+  | "generation"
+  | "synthesis";
 
 /**
  * Uložená definice uživatelského custom agenta.
