@@ -199,6 +199,10 @@ const studioClientScopeEvidence =
   "server/src/__tests__/security2gE.studio-client-scope.test.ts";
 const studioProtocolScopeEvidence =
   "server/src/__tests__/security2gE.studio-protocol-scope.test.ts";
+// Claude Code routes: the owner-scoped routes test covers both the granted
+// path and the refusal of another user's project (404, no tenant leak).
+const claudeCodeRoutesEvidence =
+  "server/src/integrations/claude-code/__tests__/claudeCode.routes.test.ts";
 const controllerOperatorEvidence =
   "server/src/__tests__/security2gE.controller-operator-boundary.test.ts";
 const analyticsOperatorEvidence =
@@ -578,6 +582,71 @@ const overrides = new Map<
           scope,
           projectRoutesEvidence,
           projectRoutesEvidence,
+        ),
+      ] as const,
+  ),
+  ...[
+    [
+      "GET /:projectId/claude-code/status",
+      "project.claude-code.status.read",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/claude-code/tasks",
+      "project.claude-code.task.start",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks",
+      "project.claude-code.tasks.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks/:taskId",
+      "project.claude-code.task.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks/:taskId/events",
+      "project.claude-code.task.events.read",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/claude-code/tasks/:taskId/cancel",
+      "project.claude-code.task.cancel",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/claude-code/tasks/:taskId/retry",
+      "project.claude-code.task.retry",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks/:taskId/log",
+      "project.claude-code.task.log.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/files",
+      "project.claude-code.files.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/files/content",
+      "project.claude-code.file.read",
+      "path-project",
+    ],
+  ].map(
+    ([operation, capability, scope]) =>
+      [
+        `rest|server/src/routes/claudeCode.ts|${operation}`,
+        classified(
+          "project-owner",
+          "user-session",
+          capability,
+          scope,
+          claudeCodeRoutesEvidence,
+          claudeCodeRoutesEvidence,
         ),
       ] as const,
   ),

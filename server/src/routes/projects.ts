@@ -418,8 +418,18 @@ function readProjectPatch(body: unknown): SaaSProjectUpdate {
   const players = optionalText(input, "players", 40);
   const targetAudience = optionalText(input, "targetAudience", 80);
   const coverUrl = optionalText(input, "coverUrl", 2048, true);
+  // Empty string is kept on purpose: it is the explicit "cleared" value that
+  // the blueprint sync turns into removing the stale requirement.
+  const additionalRequirements = optionalText(
+    input,
+    "additionalRequirements",
+    4000,
+    true,
+  );
 
   if (name !== undefined) patch.name = name;
+  if (additionalRequirements !== undefined)
+    patch.additionalRequirements = additionalRequirements;
   if (description !== undefined) patch.description = description;
   if (genre !== undefined) patch.genre = genre;
   if (gameType !== undefined) patch.gameType = gameType;
@@ -510,8 +520,13 @@ function toProjectResponse(project: SaaSProject) {
     description: project.description,
     difficulty: project.difficulty,
     players: project.players,
-    targetAudience: project.targetAudience,
+    // Absent = not stated. Reported as null, like additionalRequirements, so a
+    // client never has to invent a value for it.
+    targetAudience: project.targetAudience ?? null,
     coverUrl: project.coverUrl,
+    additionalRequirements: project.additionalRequirements?.trim()
+      ? project.additionalRequirements
+      : null,
     // An explicitly cleared (empty) section is internal state, not contract:
     // it is reported the same as one that was never stated.
     gameConcept: hasContent(project.gameConcept) ? project.gameConcept : null,

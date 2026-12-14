@@ -24,6 +24,8 @@ export interface SaaSProject {
   players?: string;
   targetAudience?: string;
   coverUrl?: string;
+  /** Absent = not stated. Free text in the user's own words. */
+  additionalRequirements?: string;
   /** Absent = not stated (legacy projects). */
   gameConcept?: GameConceptConfig;
   mapEnvironment?: MapEnvironmentConfig;
