@@ -1,4 +1,4 @@
-import { mkdir, realpath } from "node:fs/promises";
+import { mkdir, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 
 /** Project ids are restricted to a safe token; anything else is refused. */
@@ -70,15 +70,28 @@ export async function resolveInsideProject(
     throw new WorkspacePathError("Path must be a relative file path.");
   }
   const base = await realpath(projectDirectory);
-  const target = path.resolve(base, relativePath);
-  if (!isInside(base, target)) {
+  // Walk the path one name at a time. Each name is taken from the directory's
+  // own listing, never from the request string, so no request-controlled text
+  // reaches a path-resolving call. Symlinks are refused at every level, so the
+  // walk can never leave the project.
+  let current = base;
+  for (const segment of segments) {
+    const entries = await readdir(current, { withFileTypes: true });
+    const entry = entries.find((candidate) => candidate.name === segment);
+    if (!entry) {
+      throw Object.assign(new Error("Path not found in the project."), {
+        code: "ENOENT",
+      });
+    }
+    if (entry.isSymbolicLink()) {
+      throw new WorkspacePathError(
+        "Path resolves outside the project directory.",
+      );
+    }
+    current = path.join(current, entry.name);
+  }
+  if (!isInside(base, current)) {
     throw new WorkspacePathError("Path escapes the project directory.");
   }
-  const real = await realpath(target);
-  if (!isInside(base, real)) {
-    throw new WorkspacePathError(
-      "Path resolves outside the project directory.",
-    );
-  }
-  return real;
+  return current;
 }

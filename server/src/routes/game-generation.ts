@@ -34,6 +34,64 @@ function isBlueprintDifficulty(value: unknown): value is BlueprintDifficulty {
   return BLUEPRINT_DIFFICULTIES.some((difficulty) => difficulty === value);
 }
 
+/**
+ * Frontend difficulty labels (`Easy`, `Medium`, `Hard`, `Expert`) → blueprint
+ * enum. Matching is case-insensitive; `Expert` is the top tier and maps to
+ * `extreme`. Anything else is not a stated difficulty.
+ */
+const DIFFICULTY_LABEL_TO_BLUEPRINT = new Map<string, BlueprintDifficulty>([
+  ["easy", "easy"],
+  ["medium", "medium"],
+  ["hard", "hard"],
+  ["expert", "extreme"],
+  ["extreme", "extreme"],
+]);
+
+export function toBlueprintDifficulty(
+  value: unknown,
+): BlueprintDifficulty | undefined {
+  if (typeof value !== "string") return undefined;
+  return DIFFICULTY_LABEL_TO_BLUEPRINT.get(value.trim().toLowerCase());
+}
+
+type BlueprintPlayers = "solo" | "small-group" | "large-group" | "mmo";
+
+/**
+ * Frontend player-count labels → blueprint `estimated_players`. Accepts both
+ * the hyphen and the en dash the UI may use. `1–10` (the frontend default for
+ * projects saved without a value) is deliberately not mapped: it is not a
+ * stated choice and falls through to an assumed field.
+ */
+const PLAYER_LABEL_TO_BLUEPRINT = new Map<string, BlueprintPlayers>([
+  ["1 (single)", "solo"],
+  ["solo", "solo"],
+  ["2-6", "small-group"],
+  ["small-group", "small-group"],
+  ["7-15", "large-group"],
+  ["16-30", "large-group"],
+  ["large-group", "large-group"],
+  ["30+", "mmo"],
+  ["mmo", "mmo"],
+]);
+
+export function toBlueprintPlayers(
+  value: unknown,
+): BlueprintPlayers | undefined {
+  if (typeof value !== "string") return undefined;
+  const key = value
+    .trim()
+    .toLowerCase()
+    .replace(/[–—]/g, "-")
+    .replace(/\s+/g, " ");
+  return PLAYER_LABEL_TO_BLUEPRINT.get(key);
+}
+
+/** Trimmed user text, or `undefined` when nothing was actually stated. */
+function trimmedText(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 interface StudioConnectionInfo {
   status: StudioConnectionStatus;
   studioId?: string;
@@ -182,24 +240,15 @@ export function buildProjectBlueprintInput(
   const gameType = statedGameType || project.genre || "adventure";
   if (!statedGameType) assumedFields.push("game_type");
 
-  const difficulty = isBlueprintDifficulty(project.difficulty)
-    ? project.difficulty
-    : "medium";
-  if (!isBlueprintDifficulty(project.difficulty)) {
-    assumedFields.push("difficulty");
-  }
+  const statedDifficulty = toBlueprintDifficulty(project.difficulty);
+  const difficulty = statedDifficulty ?? "medium";
+  if (!statedDifficulty) assumedFields.push("difficulty");
 
-  const statedPlayers =
-    project.players === "solo" ||
-    project.players === "large-group" ||
-    project.players === "mmo";
-  const estimatedPlayers =
-    project.players === "solo"
-      ? "solo"
-      : project.players === "large-group" || project.players === "mmo"
-        ? project.players
-        : "small-group";
+  const statedPlayers = toBlueprintPlayers(project.players);
+  const estimatedPlayers = statedPlayers ?? "small-group";
   if (!statedPlayers) assumedFields.push("estimated_players");
+
+  const additionalRequirements = trimmedText(project.additionalRequirements);
 
   if (!project.genre) assumedFields.push("genre");
 
@@ -225,6 +274,9 @@ export function buildProjectBlueprintInput(
       progression: {},
       balance: {},
     },
+    ...(additionalRequirements
+      ? { additional_requirements: additionalRequirements }
+      : {}),
     ...(hasContent(project.gameConcept)
       ? { game_concept: project.gameConcept }
       : {}),
