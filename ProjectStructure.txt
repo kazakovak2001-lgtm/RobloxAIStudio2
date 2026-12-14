@@ -618,6 +618,7 @@
 │   │   ├── ast-import-inventory.ts
 │   │   ├── boundary-gate-core.ts
 │   │   └── layer-debt-evidence.ts
+│   ├── authorization-source-files.ts
 │   ├── backup-database.sh
 │   ├── build-server-bundle.mjs
 │   ├── ci
@@ -686,6 +687,7 @@
 │   │   │   ├── assetfabric1.assetPlan.test.ts
 │   │   │   ├── auditidexec1.execution-identity.test.ts
 │   │   │   ├── auditstartatomicity1.generation-start.test.ts
+│   │   │   ├── authorizationMatrixTrackedSources.test.ts
 │   │   │   ├── autonomousPipelineExploration.test.ts
 │   │   │   ├── autonomousPipelineIntegration.test.ts
 │   │   │   ├── autonomousPipelinePreservation.test.ts
@@ -1172,8 +1174,9 @@
 │   │   │       │   ├── claudeCode.real.test.ts
 │   │   │       │   ├── claudeCode.routes.test.ts
 │   │   │       │   ├── claudeCode.test.ts
-│   │   │       │   └── fixtures
-│   │   │       │       └── fake-claude.mjs
+│   │   │       │   ├── fixtures
+│   │   │       │   │   └── fake-claude.mjs
+│   │   │       │   └── workspaceDirectory.test.ts
 │   │   │       ├── config.ts
 │   │   │       ├── detector.ts
 │   │   │       ├── fileCollector.ts

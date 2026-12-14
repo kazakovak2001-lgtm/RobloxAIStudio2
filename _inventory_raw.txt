@@ -522,6 +522,7 @@ repository_manifest.json
 scripts/architecture/ast-import-inventory.ts
 scripts/architecture/boundary-gate-core.ts
 scripts/architecture/layer-debt-evidence.ts
+scripts/authorization-source-files.ts
 scripts/backup-database.sh
 scripts/build-server-bundle.mjs
 scripts/ci/__tests__/resolve-frontend-control-pair.test.sh
@@ -581,6 +582,7 @@ server/src/__tests__/artifactcontract2.v2-pipeline.test.ts
 server/src/__tests__/assetfabric1.assetPlan.test.ts
 server/src/__tests__/auditidexec1.execution-identity.test.ts
 server/src/__tests__/auditstartatomicity1.generation-start.test.ts
+server/src/__tests__/authorizationMatrixTrackedSources.test.ts
 server/src/__tests__/autonomousPipelineExploration.test.ts
 server/src/__tests__/autonomousPipelineIntegration.test.ts
 server/src/__tests__/autonomousPipelinePreservation.test.ts
@@ -986,6 +988,7 @@ server/src/integrations/claude-code/__tests__/claudeCode.real.test.ts
 server/src/integrations/claude-code/__tests__/claudeCode.routes.test.ts
 server/src/integrations/claude-code/__tests__/claudeCode.test.ts
 server/src/integrations/claude-code/__tests__/fixtures/fake-claude.mjs
+server/src/integrations/claude-code/__tests__/workspaceDirectory.test.ts
 server/src/integrations/claude-code/config.ts
 server/src/integrations/claude-code/detector.ts
 server/src/integrations/claude-code/fileCollector.ts
