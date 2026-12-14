@@ -157,6 +157,8 @@ export interface GameBlueprint {
   map_environment?: import("./projectDesignInputs").MapEnvironmentConfig;
   /** Explicit gameplay rules supplied by the user; distinct from generated mechanics. */
   gameplay_configuration?: import("./projectDesignInputs").GameplayConfigurationConfig;
+  /** Additional requirements the user stated in their own words. Absent = none stated. */
+  additional_requirements?: string;
 
   // Requirements Analysis
   requirements?: {

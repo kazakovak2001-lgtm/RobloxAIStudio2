@@ -1240,3 +1240,13 @@ browser response bodies and protected refresh persistence/rotation.
 **Reason**: Owner decision on 2026-12-02 on the failing check `Exact Runtime Pair Authority` in PR #319. The workflow reads the Frontend control branch. It required the control head to name the pinned runtime `0edb384`.  
 **Affected systems**: Frontend `pair/release-control` (ref move, no new commit), backend `config/cutover/release-baseline.inventory.json`, CI workflow `release-pair-freshness.yml` (unchanged).  
 **Status**: Pushed. Not merged. The earlier entries RELEASE-BASELINE-1 to 3 are unchanged.
+
+---
+
+## 2026-12-14 — Claude Code CLI as a Local Development Generation Engine (AD-02 amendment)
+
+**Decision**: Claude Code CLI may serve as the game-generation engine of RobloxAIStudio, for the local development environment only. It runs through a separate integration layer (`server/src/integrations/claude-code/`), not as an `LLMProviderFactory` provider. Ollama remains the provider for the existing architecture and is no longer a precondition for generation through Claude Code. The engine is off unless `CLAUDE_CODE_ENABLED=true`.
+**Reason**: Owner approval on 2026-12-14 to use Claude Code as a temporary generation engine. Scope limits set by the owner: one local Windows user, one logged-in Claude Code account, a separate working directory for each project, restricted file access, no public process execution, no production deployment, and no assumption of multi-tenant readiness. The layer must allow a later move to a safer production design.
+**Conservative choices** (not decided by the owner; see the integration layer): the CLI runs with `--strict-mcp-config`, `--setting-sources user`, and `--tools Read,Write,Edit,Glob,Grep` (no shell tools); permission mode `acceptEdits`; cloud API key variables are removed from the child environment so they cannot replace the subscription login; `--bare` is not used because it disables the subscription login; the model is an explicit alias (`sonnet`), because `auto` is not accepted by the CLI. Task state is in memory and the raw logs are on disk; tasks do not survive a backend restart.
+**Affected systems**: Backend integration layer (new, `server/src/integrations/claude-code/`), backend configuration variables `CLAUDE_CODE_ENABLED`, `CLAUDE_CODE_BIN`, `CLAUDE_CODE_MODEL`, `CLAUDE_CODE_PROJECTS_ROOT`, `CLAUDE_CODE_TIMEOUT_MS`. The public routes, Frontend, and Workspace are not changed in this phase.
+**Status**: Phase 1 (integration layer) implemented in the working tree, not committed. Verified by 17 mocked tests and by two real CLI runs (detection and one generation smoke test) on the local machine. Not connected to Create Game, Define, Build, Workspace, or Playtest (Phase 2). Not verified in Roblox Studio.

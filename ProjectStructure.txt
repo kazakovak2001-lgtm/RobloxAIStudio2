@@ -460,6 +460,9 @@
 │   │   ├── PLUGIN_RECOVERY_CHANGELOG.md
 │   │   ├── PLUGIN_RECOVERY_REPORT.md
 │   │   └── SYNC_MANAGER_MERGE_REPORT.md
+│   ├── operations
+│   │   ├── cover-ai-design-2026-12-14.md
+│   │   └── frontend-ux-audit-2026-12-14.md
 │   ├── PERSISTENT_STORAGE_IMPLEMENTATION_PLAN.md
 │   ├── PHASE_1_RELEASE_READINESS_REPORT.md
 │   ├── PHASE_8_VALIDATION_REPORT.md
@@ -615,6 +618,7 @@
 │   │   ├── ast-import-inventory.ts
 │   │   ├── boundary-gate-core.ts
 │   │   └── layer-debt-evidence.ts
+│   ├── authorization-source-files.ts
 │   ├── backup-database.sh
 │   ├── build-server-bundle.mjs
 │   ├── ci
@@ -683,6 +687,7 @@
 │   │   │   ├── assetfabric1.assetPlan.test.ts
 │   │   │   ├── auditidexec1.execution-identity.test.ts
 │   │   │   ├── auditstartatomicity1.generation-start.test.ts
+│   │   │   ├── authorizationMatrixTrackedSources.test.ts
 │   │   │   ├── autonomousPipelineExploration.test.ts
 │   │   │   ├── autonomousPipelineIntegration.test.ts
 │   │   │   ├── autonomousPipelinePreservation.test.ts
@@ -1165,6 +1170,25 @@
 │   │   │   │   └── ProductionAuditService.test.ts
 │   │   │   ├── index.ts
 │   │   │   └── ProductionAuditService.ts
+│   │   ├── integrations
+│   │   │   └── claude-code
+│   │   │       ├── __tests__
+│   │   │       │   ├── claudeCode.persistence.test.ts
+│   │   │       │   ├── claudeCode.postgres.integration.test.ts
+│   │   │       │   ├── claudeCode.real.test.ts
+│   │   │       │   ├── claudeCode.routes.test.ts
+│   │   │       │   ├── claudeCode.test.ts
+│   │   │       │   ├── fixtures
+│   │   │       │   │   └── fake-claude.mjs
+│   │   │       │   └── workspaceDirectory.test.ts
+│   │   │       ├── config.ts
+│   │   │       ├── detector.ts
+│   │   │       ├── fileCollector.ts
+│   │   │       ├── index.ts
+│   │   │       ├── processRunner.ts
+│   │   │       ├── taskManager.ts
+│   │   │       ├── taskStore.ts
+│   │   │       └── workspaceDirectory.ts
 │   │   ├── jobs
 │   │   │   ├── __tests__
 │   │   │   │   └── JobEngine.integration.test.ts
@@ -1458,9 +1482,11 @@
 │   │   │   │   ├── platform.registration.durability.test.ts
 │   │   │   │   ├── projectErasure1.test.ts
 │   │   │   │   ├── projectErasure2.test.ts
+│   │   │   │   ├── projects.additionalRequirements.test.ts
 │   │   │   │   ├── projects.designInputs.test.ts
 │   │   │   │   ├── projects.durability.test.ts
 │   │   │   │   ├── projects.runtime.test.ts
+│   │   │   │   ├── projects.targetAudience.test.ts
 │   │   │   │   ├── studioApiKeyAccess.test.ts
 │   │   │   │   ├── studioDurability.test.ts
 │   │   │   │   ├── studioProtocol.smoke.test.ts
@@ -1471,6 +1497,7 @@
 │   │   │   ├── autonomous.test.ts
 │   │   │   ├── autonomous.ts
 │   │   │   ├── chatPersistence.ts
+│   │   │   ├── claudeCode.ts
 │   │   │   ├── compile.ts
 │   │   │   ├── concept.ts
 │   │   │   ├── controller.ts

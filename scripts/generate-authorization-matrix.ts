@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { trackedServerTypeScriptFiles } from "./authorization-source-files";
 
 interface MatrixOperation {
   transport: "rest" | "socket";
@@ -99,22 +100,10 @@ interface AuthorizationMatrix {
 }
 
 const repositoryRoot = process.cwd();
-const serverRoot = path.join(repositoryRoot, "server/src");
 const matrixPath = path.join(
   repositoryRoot,
   "config/security/authorization-matrix.json",
 );
-
-function listTypeScriptFiles(directory: string): string[] {
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const absolutePath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === "__tests__") return [];
-      return listTypeScriptFiles(absolutePath);
-    }
-    return entry.isFile() && entry.name.endsWith(".ts") ? [absolutePath] : [];
-  });
-}
 
 function relativeSource(absolutePath: string): string {
   return path.relative(repositoryRoot, absolutePath).replaceAll(path.sep, "/");
@@ -140,7 +129,7 @@ function discoverOperations(): Array<
     /\b(?:app|router)\.(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)["'`]/g;
   const socketPattern = /\bsocket\.on\(\s*["'`]([^"'`]+)["'`]/g;
 
-  for (const file of listTypeScriptFiles(serverRoot)) {
+  for (const file of trackedServerTypeScriptFiles(repositoryRoot)) {
     const source = relativeSource(file);
     const content = fs.readFileSync(file, "utf8");
 
@@ -199,6 +188,10 @@ const studioClientScopeEvidence =
   "server/src/__tests__/security2gE.studio-client-scope.test.ts";
 const studioProtocolScopeEvidence =
   "server/src/__tests__/security2gE.studio-protocol-scope.test.ts";
+// Claude Code routes: the owner-scoped routes test covers both the granted
+// path and the refusal of another user's project (404, no tenant leak).
+const claudeCodeRoutesEvidence =
+  "server/src/integrations/claude-code/__tests__/claudeCode.routes.test.ts";
 const controllerOperatorEvidence =
   "server/src/__tests__/security2gE.controller-operator-boundary.test.ts";
 const analyticsOperatorEvidence =
@@ -579,6 +572,71 @@ const overrides = new Map<
           scope,
           projectRoutesEvidence,
           projectRoutesEvidence,
+        ),
+      ] as const,
+  ),
+  ...[
+    [
+      "GET /:projectId/claude-code/status",
+      "project.claude-code.status.read",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/claude-code/tasks",
+      "project.claude-code.task.start",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks",
+      "project.claude-code.tasks.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks/:taskId",
+      "project.claude-code.task.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks/:taskId/events",
+      "project.claude-code.task.events.read",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/claude-code/tasks/:taskId/cancel",
+      "project.claude-code.task.cancel",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/claude-code/tasks/:taskId/retry",
+      "project.claude-code.task.retry",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/tasks/:taskId/log",
+      "project.claude-code.task.log.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/files",
+      "project.claude-code.files.read",
+      "path-project",
+    ],
+    [
+      "GET /:projectId/claude-code/files/content",
+      "project.claude-code.file.read",
+      "path-project",
+    ],
+  ].map(
+    ([operation, capability, scope]) =>
+      [
+        `rest|server/src/routes/claudeCode.ts|${operation}`,
+        classified(
+          "project-owner",
+          "user-session",
+          capability,
+          scope,
+          claudeCodeRoutesEvidence,
+          claudeCodeRoutesEvidence,
         ),
       ] as const,
   ),
@@ -1897,7 +1955,7 @@ function discoverBroadcasts(): MatrixBroadcast[] {
   // through io.to(room).emit(…) are already scoped and are not global.
   const pattern = /\bio\.emit\(\s*(?:["'`]([^"'`]+)["'`]|([A-Za-z_$][\w$]*))/g;
 
-  for (const file of listTypeScriptFiles(serverRoot)) {
+  for (const file of trackedServerTypeScriptFiles(repositoryRoot)) {
     const source = relativeSource(file);
     for (const match of fs.readFileSync(file, "utf8").matchAll(pattern)) {
       const event = match[1] ?? `dynamic:${match[2]}`;

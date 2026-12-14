@@ -2,6 +2,10 @@ import express, { type Express, type Request, type Response } from "express";
 import { createServer } from "http";
 import { Server as SocketServer } from "socket.io";
 import { createProjectsRouter, createProjectRuntime } from "./routes/projects";
+import { createClaudeCodeRouter } from "./routes/claudeCode";
+import { ClaudeCodeTaskManager } from "./integrations/claude-code/taskManager";
+import { readClaudeCodeConfig } from "./integrations/claude-code/config";
+import { createStorageTaskStore } from "./integrations/claude-code/taskStore";
 import { createGameGenerationRouter } from "./routes/game-generation";
 import { createChatPersistenceRouter } from "./routes/chatPersistence";
 import { createEvaluationRouter } from "./routes/evaluation";
@@ -68,6 +72,11 @@ const app: Express = express();
 const storageProvider = createStorageProvider();
 configureAuthService(storageProvider);
 const projectRuntime = createProjectRuntime(storageProvider, authService);
+const claudeCodeConfig = readClaudeCodeConfig(process.env);
+const claudeCodeManager = new ClaudeCodeTaskManager({
+  config: claudeCodeConfig,
+  store: createStorageTaskStore(storageProvider),
+});
 const { projectRepository, generationHistory, access } = projectRuntime;
 
 const httpServer = createServer(app);
@@ -315,6 +324,14 @@ app.use("/api/projects", createProjectsRouter(projectRuntime));
 app.use(
   "/api/projects",
   createGameGenerationRouter(gameService, studioManager, projectRuntime),
+);
+app.use(
+  "/api/projects",
+  createClaudeCodeRouter({
+    runtime: projectRuntime,
+    manager: claudeCodeManager,
+    config: claudeCodeConfig,
+  }),
 );
 app.use("/api/evaluation", createEvaluationRouter(agentRegistry));
 app.use("/api/memory", createMemoryRouter(access));
@@ -571,6 +588,12 @@ async function bootstrap(): Promise<void> {
   await initializeStorageProvider(storageProvider);
   await getApiKeyStore().seedFromEnvironmentDurable();
   await getApiKeyStore().seedStudioFromEnvironmentDurable();
+  const claudeCodeRecovery = await claudeCodeManager.hydrate();
+  if (claudeCodeRecovery.interrupted > 0) {
+    console.warn(
+      `[claude-code] ${claudeCodeRecovery.interrupted} generation task(s) were interrupted by a restart and were not run again.`,
+    );
+  }
   startServer(PORT);
 }
 
