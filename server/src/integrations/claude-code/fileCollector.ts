@@ -49,27 +49,32 @@ export async function collectProjectFiles(
         continue;
       }
       const absolute = path.join(projectDirectory, relative);
-      const info = await lstat(absolute);
-      if (info.isSymbolicLink()) continue;
-      if (info.isDirectory()) {
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
         await walk(relative);
         continue;
       }
-      if (!info.isFile()) continue;
+      if (!entry.isFile()) continue;
       if (files.length >= MAX_COLLECTED_FILES) {
         truncated = true;
         return;
       }
-      if (info.size > MAX_COLLECTED_FILE_BYTES) {
-        oversized.push(relative);
-        continue;
-      }
-      // Stat and read through one handle so the size checked is the size read.
+      // Open once, then confirm the opened handle is the same regular file that
+      // lstat reports at this path. A swap to a symlink or another file in
+      // between makes the identities differ and the entry is skipped.
       const handle = await open(absolute, "r");
       let bytes: Buffer;
       try {
         const opened = await handle.stat();
-        if (!opened.isFile()) continue;
+        const current = await lstat(absolute);
+        if (
+          current.isSymbolicLink() ||
+          !opened.isFile() ||
+          current.dev !== opened.dev ||
+          current.ino !== opened.ino
+        ) {
+          continue;
+        }
         if (opened.size > MAX_COLLECTED_FILE_BYTES) {
           oversized.push(relative);
           continue;
