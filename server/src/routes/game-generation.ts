@@ -30,10 +30,6 @@ type StudioConnectionStatus =
 const BLUEPRINT_DIFFICULTIES = ["easy", "medium", "hard", "extreme"] as const;
 type BlueprintDifficulty = (typeof BLUEPRINT_DIFFICULTIES)[number];
 
-function isBlueprintDifficulty(value: unknown): value is BlueprintDifficulty {
-  return BLUEPRINT_DIFFICULTIES.some((difficulty) => difficulty === value);
-}
-
 /**
  * Frontend difficulty labels (`Easy`, `Medium`, `Hard`, `Expert`) → blueprint
  * enum. Matching is case-insensitive; `Expert` is the top tier and maps to
@@ -133,18 +129,16 @@ export function projectStatedIntent(project: SaaSProject): {
   if (gameType) stated.game_type = gameType;
   else assumedFields.push("game_type");
 
-  if (isBlueprintDifficulty(project.difficulty)) {
-    stated.difficulty = project.difficulty;
+  const statedDifficulty = toBlueprintDifficulty(project.difficulty);
+  if (statedDifficulty) {
+    stated.difficulty = statedDifficulty;
   } else {
     assumedFields.push("difficulty");
   }
 
-  if (
-    project.players === "solo" ||
-    project.players === "large-group" ||
-    project.players === "mmo"
-  ) {
-    stated.estimated_players = project.players;
+  const statedPlayers = toBlueprintPlayers(project.players);
+  if (statedPlayers) {
+    stated.estimated_players = statedPlayers;
   } else {
     assumedFields.push("estimated_players");
   }
@@ -161,6 +155,14 @@ export function projectStatedIntent(project: SaaSProject): {
   else assumedFields.push("target_audience");
 
   if (project.name) stated.name = project.name;
+
+  // Absent = never stated (blueprint untouched). Present but blank = the user
+  // cleared it, so the stale requirement is removed on the next generation.
+  if (project.additionalRequirements !== undefined) {
+    stated.additional_requirements = trimmedText(
+      project.additionalRequirements,
+    );
+  }
 
   // Design inputs have no default to assume. Per section: absent = never
   // stated (blueprint untouched); empty `{}` = explicitly cleared, carried as
