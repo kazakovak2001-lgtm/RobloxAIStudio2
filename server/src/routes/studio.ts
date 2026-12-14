@@ -1008,7 +1008,12 @@ export function createStudioRouter(
     }
     const snapshot = runtime.getProjectSnapshot(projectId);
     if (!snapshot) {
-      res.status(404).json({ success: false, error: "Project not found" });
+      // Access was already checked, so this project is the caller's; it simply has no built output yet.
+      res.status(404).json({
+        success: false,
+        error:
+          "This project has no built game yet. Run Build or Generate first.",
+      });
       return;
     }
     res.json({ success: true, data: snapshot });
