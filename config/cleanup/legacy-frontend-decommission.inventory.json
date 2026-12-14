@@ -414,7 +414,8 @@
       ],
       "robloxArtifactRelative": [
         "server/src/generation/export/RobloxExportBuilder.ts",
-        "server/src/generation/__tests__/genviability1.minimal-package.test.ts"
+        "server/src/generation/__tests__/genviability1.minimal-package.test.ts",
+        "server/src/integrations/claude-code/__tests__/"
       ],
       "backendRelative": ["server/tsconfig.json"],
       "dependencyPackageRelative": ["package-lock.json"]
