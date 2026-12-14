@@ -1,5 +1,14 @@
-import type { StorageProvider } from "../../platform/storage/StorageProvider";
 import type { ClaudeCodeTaskRecord } from "./taskManager";
+
+/**
+ * The storage operations this integration needs. Declared here so the
+ * integration does not import the platform layer; the platform StorageProvider
+ * satisfies it structurally.
+ */
+export interface ClaudeCodeTaskStorage {
+  setDurable<T>(collection: string, id: string, data: T): Promise<void>;
+  list<T>(collection: string, filter?: (item: T) => boolean): T[];
+}
 
 /** Durable collection for generation tasks. Keys are composite: projectId:taskId. */
 export const CLAUDE_CODE_TASK_COLLECTION = "claudeCodeTasks";
@@ -15,7 +24,7 @@ function taskKey(projectId: string, taskId: string): string {
 }
 
 export function createStorageTaskStore(
-  storage: StorageProvider,
+  storage: ClaudeCodeTaskStorage,
 ): ClaudeCodeTaskStore {
   return {
     async save(record) {
