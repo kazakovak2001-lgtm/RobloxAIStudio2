@@ -64,6 +64,11 @@ export async function resolveInsideProject(
   ) {
     throw new WorkspacePathError("Path must be a relative file path.");
   }
+  // Defence in depth: no parent or empty segments, before any path is built.
+  const segments = relativePath.split(/[\\/]+/);
+  if (segments.some((segment) => segment === ".." || segment === "")) {
+    throw new WorkspacePathError("Path must be a relative file path.");
+  }
   const base = await realpath(projectDirectory);
   const target = path.resolve(base, relativePath);
   if (!isInside(base, target)) {

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir, lstat } from "node:fs/promises";
+import { open, readdir, lstat } from "node:fs/promises";
 import path from "node:path";
 
 /** Generation bookkeeping lives here and is never reported as project output. */
@@ -64,7 +64,20 @@ export async function collectProjectFiles(
         oversized.push(relative);
         continue;
       }
-      const bytes = await readFile(absolute);
+      // Stat and read through one handle so the size checked is the size read.
+      const handle = await open(absolute, "r");
+      let bytes: Buffer;
+      try {
+        const opened = await handle.stat();
+        if (!opened.isFile()) continue;
+        if (opened.size > MAX_COLLECTED_FILE_BYTES) {
+          oversized.push(relative);
+          continue;
+        }
+        bytes = await handle.readFile();
+      } finally {
+        await handle.close();
+      }
       files.push({
         path: relative,
         sizeBytes: bytes.length,

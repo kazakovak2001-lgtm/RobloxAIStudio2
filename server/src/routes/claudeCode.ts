@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import type { Request, Response } from "express";
 import { Router } from "express";
 import type { ProjectRuntime } from "./projects";
@@ -329,26 +329,35 @@ export function createClaudeCodeRouter(
         project.id,
       );
       const target = await resolveInsideProject(directory, relative);
-      const info = await stat(target);
-      if (!info.isFile()) {
-        res.status(400).json({ success: false, error: "Path is not a file." });
-        return;
+      // One open handle: the type and size checked are the bytes read, so the
+      // file cannot be swapped between the check and the read.
+      const handle = await open(target, "r");
+      try {
+        const info = await handle.stat();
+        if (!info.isFile()) {
+          res
+            .status(400)
+            .json({ success: false, error: "Path is not a file." });
+          return;
+        }
+        if (info.size > MAX_READABLE_FILE_BYTES) {
+          res
+            .status(413)
+            .json({ success: false, error: "File is too large to display." });
+          return;
+        }
+        const content = await handle.readFile({ encoding: "utf8" });
+        res.json({
+          success: true,
+          data: {
+            path: relative.replace(/\\/g, "/"),
+            sizeBytes: info.size,
+            content,
+          },
+        });
+      } finally {
+        await handle.close();
       }
-      if (info.size > MAX_READABLE_FILE_BYTES) {
-        res
-          .status(413)
-          .json({ success: false, error: "File is too large to display." });
-        return;
-      }
-      const content = await readFile(target, "utf8");
-      res.json({
-        success: true,
-        data: {
-          path: relative.replace(/\\/g, "/"),
-          sizeBytes: info.size,
-          content,
-        },
-      });
     } catch (error) {
       sendPathError(res, error);
     }
@@ -359,13 +368,11 @@ export function createClaudeCodeRouter(
 
 function sendTaskError(res: Response, error: unknown): void {
   if (error instanceof ClaudeCodeUnavailableError) {
-    res
-      .status(503)
-      .json({
-        success: false,
-        error: error.message,
-        state: error.readiness.state,
-      });
+    res.status(503).json({
+      success: false,
+      error: error.message,
+      state: error.readiness.state,
+    });
     return;
   }
   if (error instanceof ClaudeCodeConflictError) {
