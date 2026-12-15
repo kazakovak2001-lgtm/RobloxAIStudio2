@@ -1,4 +1,5 @@
 import { createWriteStream, type WriteStream } from "node:fs";
+import { findLuauSyntaxIssues } from "./luauSyntax";
 import { supportedRuntimeApiPrompt } from "./supportedRuntimeApi";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -439,6 +440,27 @@ export class ClaudeCodeTaskManager extends EventEmitter {
         oversized: [] as string[],
       }),
     );
+
+    // A build that claims success must produce Luau that parses; otherwise it is a failed build.
+    if (status === "succeeded") {
+      try {
+        const issues = await findLuauSyntaxIssues(
+          projectDirectory,
+          collection.files,
+        );
+        if (issues.length > 0) {
+          status = "failed";
+          error = `Generated Luau does not parse: ${issues
+            .map((issue) => `${issue.path}: ${issue.message}`)
+            .join("; ")}`.slice(0, MAX_REPORTED_ERROR_CHARS);
+        }
+      } catch (checkError) {
+        status = "failed";
+        error = `The Luau syntax check could not run: ${
+          checkError instanceof Error ? checkError.message : String(checkError)
+        }`;
+      }
+    }
 
     const finishedAt = this.stamp();
     record.status = status;
