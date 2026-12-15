@@ -1171,6 +1171,12 @@ server/src/playtest/PlaytestEngine.ts
 server/src/playtest/PlaytestRuleEngine.ts
 server/src/playtest/PlaytestTypes.ts
 server/src/playtest/index.ts
+server/src/productPlan/__tests__/productPlan.test.ts
+server/src/productPlan/__tests__/productPlanDeletion.test.ts
+server/src/productPlan/__tests__/productPlanPersistence.test.ts
+server/src/productPlan/productPlan.ts
+server/src/productPlan/productPlanStore.ts
+server/src/productPlan/productPlanValidation.ts
 server/src/projects/cache/blueprint.cache.ts
 server/src/projects/controllers/project.controller.ts
 server/src/projects/dto/blueprint.dto.ts
@@ -1224,6 +1230,7 @@ server/src/routes/__tests__/platform.auth-input.test.ts
 server/src/routes/__tests__/platform.durability.test.ts
 server/src/routes/__tests__/platform.forgotPassword.test.ts
 server/src/routes/__tests__/platform.registration.durability.test.ts
+server/src/routes/__tests__/productPlan.routes.test.ts
 server/src/routes/__tests__/projectErasure1.test.ts
 server/src/routes/__tests__/projectErasure2.test.ts
 server/src/routes/__tests__/projects.additionalRequirements.test.ts
@@ -1260,6 +1267,7 @@ server/src/routes/memory.ts
 server/src/routes/planning.ts
 server/src/routes/platform.ts
 server/src/routes/playtest.ts
+server/src/routes/productPlan.ts
 server/src/routes/projects.ts
 server/src/routes/repair.ts
 server/src/routes/resourceAuthorization.ts
