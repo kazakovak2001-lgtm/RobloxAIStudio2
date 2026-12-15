@@ -41,5 +41,6 @@ export function supportedRuntimeApiPrompt(): string {
       .map(([name, signature]) => `${name}${signature}`)
       .join("; ")}.`,
     "Game:GetService, task.wait, RemoteEvent, CollectionService, Humanoid, Touched events and GUI classes are not supported yet. If a feature needs one of them, say so under Blockers in README.md and implement the closest supported behaviour.",
+    "Luau syntax: optional type marks go after the type, never on the key. Write a table type as {[Player]: PlayerState?}, not {[Player]?: PlayerState}. Do not use a '?' before ':' in a table field.",
   ].join("\n");
 }
