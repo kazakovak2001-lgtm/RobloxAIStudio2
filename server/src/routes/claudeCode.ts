@@ -4,6 +4,7 @@ import { Router } from "express";
 import type { ProjectRuntime } from "./projects";
 import type { SaaSProject } from "../platform/projects/SaaSProjectRepository";
 import type { ClaudeCodeConfig } from "../integrations/claude-code/config";
+import type { ProductPlanRecord } from "../productPlan/productPlanStore";
 import {
   ClaudeCodeConflictError,
   ClaudeCodeInputError,
@@ -49,6 +50,7 @@ function toTaskView(
  */
 export function buildSpecification(
   project: SaaSProject,
+  productPlan: ProductPlanRecord | null = null,
 ): Record<string, unknown> {
   return {
     title: project.name,
@@ -62,6 +64,9 @@ export function buildSpecification(
     gameConcept: project.gameConcept ?? null,
     mapEnvironment: project.mapEnvironment ?? null,
     gameplayConfiguration: project.gameplayConfiguration ?? null,
+    // The orchestrator hands the whole product plan to Claude Code. Missing
+    // plan is null, never a generated default.
+    productPlan: productPlan?.plan ?? null,
   };
 }
 
@@ -145,7 +150,10 @@ export function createClaudeCodeRouter(
       const record = await manager.start({
         projectId: project.id,
         mode,
-        specification: buildSpecification(project),
+        specification: buildSpecification(
+          project,
+          runtime.productPlans.get(project.id),
+        ),
         instructions:
           typeof body.instructions === "string" ? body.instructions : undefined,
       });

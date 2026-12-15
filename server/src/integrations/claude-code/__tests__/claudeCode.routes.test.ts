@@ -82,6 +82,7 @@ const fakeRuntime = {
       return false;
     },
   },
+  productPlans: { get: () => null },
 } as unknown as ProjectRuntime;
 
 let root: string;
@@ -420,6 +421,40 @@ describe("Claude Code HTTP routes", () => {
 });
 
 describe("specification from Define", () => {
+  it("includes the approved product plan, and null when there is none", () => {
+    const project = {
+      id: "proj-plan",
+      ownerId: "user-a",
+      name: "Crystal Collector",
+      description: "Collect crystals.",
+      genre: "adventure",
+      status: "draft",
+      qualityScore: 0,
+      generationCount: 0,
+      scriptCount: 0,
+      assetCount: 0,
+      createdAt: 0,
+      updatedAt: 0,
+    } as SaaSProject;
+    const plan = { sections: [{ stage: "requirements" }] } as never;
+    assert.deepEqual(
+      (
+        buildSpecification(project, {
+          projectId: "proj-plan",
+          version: 2,
+          createdAt: "",
+          updatedAt: "",
+          plan,
+        } as never) as { productPlan: unknown }
+      ).productPlan,
+      plan,
+    );
+    assert.equal(
+      (buildSpecification(project) as { productPlan: unknown }).productPlan,
+      null,
+    );
+  });
+
   it("sends unstated fields as null, never as a default requirement", () => {
     const spec = buildSpecification({
       id: "proj-spec",
