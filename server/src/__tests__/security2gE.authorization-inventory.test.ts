@@ -70,16 +70,34 @@ function relativeSource(absolutePath: string): string {
 
 function discoverOperations(): string[] {
   const discovered = new Set<string>();
+  // Same rule as scripts/generate-authorization-matrix.ts: a literal path, or a
+  // const declared in the same file (also inside a template such as `${path}/x`).
   const restPattern =
-    /\b(?:app|router)\.(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)["'`]/g;
+    /\b(?:app|router)\.(get|post|put|patch|delete)\(\s*(?:["'`]([^"'`]+)["'`]|(\w+)\s*[,)])/g;
   const socketPattern = /\bsocket\.on\(\s*["'`]([^"'`]+)["'`]/g;
 
   for (const file of listTypeScriptFiles(serverRoot)) {
     const source = relativeSource(file);
     const content = fs.readFileSync(file, "utf8");
 
+    const constants = new Map<string, string>();
+    for (const declaration of content.matchAll(
+      /\bconst\s+(\w+)\s*=\s*["'`]([^"'`]+)["'`]/g,
+    )) {
+      constants.set(declaration[1], declaration[2]);
+    }
+    const resolvePath = (value: string) =>
+      value.replace(
+        /\$\{(\w+)\}/g,
+        (whole, name: string) => constants.get(name) ?? whole,
+      );
     for (const match of content.matchAll(restPattern)) {
-      discovered.add(`rest|${source}|${match[1].toUpperCase()} ${match[2]}`);
+      const rawPath =
+        match[2] ?? (match[3] ? constants.get(match[3]) : undefined);
+      if (rawPath === undefined) continue;
+      discovered.add(
+        `rest|${source}|${match[1].toUpperCase()} ${resolvePath(rawPath)}`,
+      );
     }
     for (const match of content.matchAll(socketPattern)) {
       if (match[1] === "disconnect") continue;

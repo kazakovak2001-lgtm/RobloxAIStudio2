@@ -629,6 +629,7 @@ function buildPrompt(input: StartClaudeCodeTaskInput): string {
   const shared = [
     "You are generating a Roblox game project in the current working directory.",
     "Read the game specification in .generation/spec.json first and follow it.",
+    "If the specification has a productPlan, it is the approved product plan: treat its sections as the design requirements and record any deviation under Design decisions in README.md.",
     "Analyze the requirements, plan the game architecture, and create the project structure.",
     "Generate Roblox Luau scripts and supporting files that implement the gameplay systems.",
     "Validate the generated files for obvious syntax and consistency errors.",

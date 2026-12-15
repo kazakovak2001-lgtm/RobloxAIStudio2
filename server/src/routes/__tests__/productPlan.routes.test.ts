@@ -109,6 +109,45 @@ describe("ProductPlan routes", () => {
     expect(res.status).toBe(404);
   });
 
+  it("refreshes the plan from the brief as a new version and clears filled fields", async () => {
+    const created = await call("POST", "/proj-c/product-plan", "user-a", {
+      concept: { name: "Brief test" },
+    });
+    expect(created.status).toBe(201);
+    const refreshed = await call(
+      "POST",
+      "/proj-c/product-plan/refresh",
+      "user-a",
+      {
+        expectedVersion: created.json.data.version,
+        concept: {
+          name: "Brief test",
+          genre: "adventure",
+          description: "Sbírej krystaly a unikej pastí.",
+          targetAudience: "Děti 8–12 let",
+          coreLoop: "Sbírat krystaly a unikat pastem",
+          mechanics: ["sběr", "pasti"],
+          environment: "Jeskyně",
+        },
+      },
+    );
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.json.data.version).toBe(2);
+    const sections = refreshed.json.data.plan.sections as Array<{
+      missingFields: string[];
+    }>;
+    expect(sections.flatMap((section) => section.missingFields)).toEqual([]);
+  });
+
+  it("refuses a refresh with a stale expectedVersion with 409", async () => {
+    const res = await call("POST", "/proj-c/product-plan/refresh", "user-a", {
+      expectedVersion: 1,
+      concept: { name: "Stale" },
+    });
+    expect(res.status).toBe(409);
+    expect(res.json.currentVersion).toBe(2);
+  });
+
   it("keeps project B independent of project A", async () => {
     await call("POST", "/proj-b/product-plan", "user-b", {
       concept: { name: "Beta" },
