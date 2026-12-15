@@ -1181,6 +1181,7 @@
 │   │   │       │   ├── fixtures
 │   │   │       │   │   └── fake-claude.mjs
 │   │   │       │   ├── luauSyntax.test.ts
+│   │   │       │   ├── supportedRuntimeApi.test.ts
 │   │   │       │   └── workspaceDirectory.test.ts
 │   │   │       ├── config.ts
 │   │   │       ├── detector.ts

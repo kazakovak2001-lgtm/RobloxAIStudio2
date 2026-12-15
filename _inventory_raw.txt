@@ -993,6 +993,7 @@ server/src/integrations/claude-code/__tests__/claudeCode.routes.test.ts
 server/src/integrations/claude-code/__tests__/claudeCode.test.ts
 server/src/integrations/claude-code/__tests__/fixtures/fake-claude.mjs
 server/src/integrations/claude-code/__tests__/luauSyntax.test.ts
+server/src/integrations/claude-code/__tests__/supportedRuntimeApi.test.ts
 server/src/integrations/claude-code/__tests__/workspaceDirectory.test.ts
 server/src/integrations/claude-code/config.ts
 server/src/integrations/claude-code/detector.ts
