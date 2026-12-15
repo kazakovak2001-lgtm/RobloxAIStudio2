@@ -1180,12 +1180,15 @@
 │   │   │       │   ├── claudeCode.test.ts
 │   │   │       │   ├── fixtures
 │   │   │       │   │   └── fake-claude.mjs
+│   │   │       │   ├── luauSyntax.test.ts
 │   │   │       │   └── workspaceDirectory.test.ts
 │   │   │       ├── config.ts
 │   │   │       ├── detector.ts
 │   │   │       ├── fileCollector.ts
 │   │   │       ├── index.ts
+│   │   │       ├── luauSyntax.ts
 │   │   │       ├── processRunner.ts
+│   │   │       ├── supportedRuntimeApi.ts
 │   │   │       ├── taskManager.ts
 │   │   │       ├── taskStore.ts
 │   │   │       └── workspaceDirectory.ts
