@@ -37,6 +37,10 @@ import {
   type GameplayConfigurationConfig,
 } from "../types/projectDesignInputs";
 import { ProjectDeletionCoordinator } from "../platform/projects/ProjectDeletionCoordinator";
+import {
+  createProductPlanStore,
+  type ProductPlanStore,
+} from "../productPlan/productPlanStore";
 import { generationClaimProjectDeletion } from "../platform/projects/ProjectLifecycleCoordinator";
 
 export interface ProjectAccessControl {
@@ -80,6 +84,8 @@ export interface ProjectRuntime {
    * project record on its own.
    */
   deletion: ProjectDeletionCoordinator;
+  /** Durable ProductPlan store; also a deletion child, so plans are erased with their project. */
+  productPlans: ProductPlanStore;
   access: ConcealingProjectAccess;
   /**
    * The provider both repositories above are built on. Exposed so a caller that
@@ -98,10 +104,12 @@ export function createProjectRuntime(
   const projectRepository = new SaaSProjectRepository(storage);
   const generationHistory = new StorageGenerationHistoryRepository(storage);
   const blueprintRepository = new StorageBlueprintRepository(storage);
+  const productPlans = createProductPlanStore(storage);
   const deletion = new ProjectDeletionCoordinator(storage, [
     blueprintRepository,
     generationHistory,
     generationClaimProjectDeletion(storage),
+    productPlans,
   ]);
 
   const getRequestUserId = async (req: Request): Promise<string | null> => {
@@ -201,6 +209,7 @@ export function createProjectRuntime(
     projectRepository,
     generationHistory,
     blueprintRepository,
+    productPlans,
     deletion,
     storage,
     access: {

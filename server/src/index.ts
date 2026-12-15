@@ -3,6 +3,7 @@ import { createServer } from "http";
 import { Server as SocketServer } from "socket.io";
 import { createProjectsRouter, createProjectRuntime } from "./routes/projects";
 import { createClaudeCodeRouter } from "./routes/claudeCode";
+import { createProductPlanRouter } from "./routes/productPlan";
 import { ClaudeCodeTaskManager } from "./integrations/claude-code/taskManager";
 import { readClaudeCodeConfig } from "./integrations/claude-code/config";
 import { createStorageTaskStore } from "./integrations/claude-code/taskStore";
@@ -320,6 +321,13 @@ app.use(
     runtime: projectRuntime,
     manager: claudeCodeManager,
     config: claudeCodeConfig,
+  }),
+);
+app.use(
+  "/api/projects",
+  createProductPlanRouter({
+    access: projectRuntime.access,
+    store: projectRuntime.productPlans,
   }),
 );
 app.use("/api/evaluation", createEvaluationRouter(agentRegistry));
