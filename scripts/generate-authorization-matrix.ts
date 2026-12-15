@@ -125,19 +125,37 @@ function discoverOperations(): Array<
     string,
     Pick<MatrixOperation, "transport" | "source" | "operation">
   >();
+  // Routes may use a literal path or a const declared in the same file (for
+  // example `const path = "/:projectId/product-plan"`), optionally inside a
+  // template literal such as `${path}/refresh`. Anything else is skipped as before.
   const restPattern =
-    /\b(?:app|router)\.(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)["'`]/g;
+    /\b(?:app|router)\.(get|post|put|patch|delete)\(\s*(?:["'`]([^"'`]+)["'`]|(\w+)\s*[,)])/g;
   const socketPattern = /\bsocket\.on\(\s*["'`]([^"'`]+)["'`]/g;
 
   for (const file of trackedServerTypeScriptFiles(repositoryRoot)) {
     const source = relativeSource(file);
     const content = fs.readFileSync(file, "utf8");
 
+    const constants = new Map<string, string>();
+    for (const declaration of content.matchAll(
+      /\bconst\s+(\w+)\s*=\s*["'`]([^"'`]+)["'`]/g,
+    )) {
+      constants.set(declaration[1], declaration[2]);
+    }
+    const resolvePath = (value: string) =>
+      value.replace(
+        /\$\{(\w+)\}/g,
+        (whole, name: string) => constants.get(name) ?? whole,
+      );
+
     for (const match of content.matchAll(restPattern)) {
+      const rawPath =
+        match[2] ?? (match[3] ? constants.get(match[3]) : undefined);
+      if (rawPath === undefined) continue;
       const operation = {
         transport: "rest" as const,
         source,
-        operation: `${match[1].toUpperCase()} ${match[2]}`,
+        operation: `${match[1].toUpperCase()} ${resolvePath(rawPath)}`,
       };
       discovered.set(operationKey(operation), operation);
     }
@@ -192,6 +210,8 @@ const studioProtocolScopeEvidence =
 // path and the refusal of another user's project (404, no tenant leak).
 const claudeCodeRoutesEvidence =
   "server/src/integrations/claude-code/__tests__/claudeCode.routes.test.ts";
+const productPlanRoutesEvidence =
+  "server/src/routes/__tests__/productPlan.routes.test.ts";
 const controllerOperatorEvidence =
   "server/src/__tests__/security2gE.controller-operator-boundary.test.ts";
 const analyticsOperatorEvidence =
@@ -571,6 +591,41 @@ const overrides = new Map<
           scope,
           projectRoutesEvidence,
           projectRoutesEvidence,
+        ),
+      ] as const,
+  ),
+  ...[
+    [
+      "GET /:projectId/product-plan",
+      "project.product-plan.read",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/product-plan",
+      "project.product-plan.create",
+      "path-project",
+    ],
+    [
+      "PUT /:projectId/product-plan",
+      "project.product-plan.update",
+      "path-project",
+    ],
+    [
+      "POST /:projectId/product-plan/refresh",
+      "project.product-plan.refresh",
+      "path-project",
+    ],
+  ].map(
+    ([operation, capability, scope]) =>
+      [
+        `rest|server/src/routes/productPlan.ts|${operation}`,
+        classified(
+          "project-owner",
+          "user-session",
+          capability,
+          scope,
+          productPlanRoutesEvidence,
+          productPlanRoutesEvidence,
         ),
       ] as const,
   ),

@@ -93,6 +93,71 @@ export function createProductPlanRouter(
     res.json({ success: true, data: record ?? null });
   });
 
+  // Rebuilds the plan from the saved brief as a new version. The client sends
+  // the concept it read and the version it last saw; a stale version is 409.
+  router.post(`${path}/refresh`, async (req, res) => {
+    const projectId = String(req.params.projectId);
+    if (!(await access.requireProjectAccess(req, res, projectId))) return;
+
+    const concept = validateGameConcept(req.body?.concept);
+    if (!concept.ok) {
+      res.status(400).json({
+        success: false,
+        error: "Invalid concept",
+        details: concept.errors,
+      });
+      return;
+    }
+    const expectedVersion = req.body?.expectedVersion;
+    if (!Number.isInteger(expectedVersion) || (expectedVersion as number) < 1) {
+      res.status(400).json({
+        success: false,
+        error: "expectedVersion must be a positive integer",
+      });
+      return;
+    }
+
+    const plan = buildProductPlanDraft(concept.value);
+    const check = validateProductPlanDocument(plan);
+    if (!check.ok) {
+      res.status(500).json({
+        success: false,
+        error: "Plan skeleton invalid",
+        details: check.errors,
+      });
+      return;
+    }
+
+    try {
+      const record = await store.update(
+        projectId,
+        expectedVersion as number,
+        plan,
+        now(),
+      );
+      if (!record) {
+        res
+          .status(404)
+          .json({ success: false, error: "Product plan not found" });
+        return;
+      }
+      res.json({ success: true, data: record });
+    } catch (error) {
+      if (error instanceof ProductPlanVersionError) {
+        res.status(409).json({
+          success: false,
+          error: "Product plan version conflict",
+          currentVersion: error.currentVersion,
+          expectedVersion: error.expectedVersion,
+        });
+        return;
+      }
+      res
+        .status(500)
+        .json({ success: false, error: "Product plan could not be saved" });
+    }
+  });
+
   router.put(path, async (req, res) => {
     const projectId = String(req.params.projectId);
     if (!(await access.requireProjectAccess(req, res, projectId))) return;
