@@ -1409,6 +1409,14 @@
 │   │   │   ├── PlaytestEngine.ts
 │   │   │   ├── PlaytestRuleEngine.ts
 │   │   │   └── PlaytestTypes.ts
+│   │   ├── productPlan
+│   │   │   ├── __tests__
+│   │   │   │   ├── productPlan.test.ts
+│   │   │   │   ├── productPlanDeletion.test.ts
+│   │   │   │   └── productPlanPersistence.test.ts
+│   │   │   ├── productPlan.ts
+│   │   │   ├── productPlanStore.ts
+│   │   │   └── productPlanValidation.ts
 │   │   ├── projects
 │   │   │   ├── cache
 │   │   │   │   └── blueprint.cache.ts
@@ -1476,6 +1484,7 @@
 │   │   │   │   ├── platform.durability.test.ts
 │   │   │   │   ├── platform.forgotPassword.test.ts
 │   │   │   │   ├── platform.registration.durability.test.ts
+│   │   │   │   ├── productPlan.routes.test.ts
 │   │   │   │   ├── projectErasure1.test.ts
 │   │   │   │   ├── projectErasure2.test.ts
 │   │   │   │   ├── projects.additionalRequirements.test.ts
@@ -1512,6 +1521,7 @@
 │   │   │   ├── planning.ts
 │   │   │   ├── platform.ts
 │   │   │   ├── playtest.ts
+│   │   │   ├── productPlan.ts
 │   │   │   ├── projects.ts
 │   │   │   ├── repair.ts
 │   │   │   ├── resourceAuthorization.ts
