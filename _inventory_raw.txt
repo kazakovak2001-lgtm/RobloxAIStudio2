@@ -1002,8 +1002,6 @@ server/src/integrations/claude-code/luauSyntax.ts
 server/src/integrations/claude-code/processRunner.ts
 server/src/integrations/claude-code/supportedRuntimeApi.ts
 server/src/integrations/claude-code/taskManager.ts
-server/src/integrations/claude-code/taskManager.ts
-server/src/integrations/claude-code/taskManager.ts
 server/src/integrations/claude-code/taskStore.ts
 server/src/integrations/claude-code/workspaceDirectory.ts
 server/src/jobs/JobLifecycle.ts
