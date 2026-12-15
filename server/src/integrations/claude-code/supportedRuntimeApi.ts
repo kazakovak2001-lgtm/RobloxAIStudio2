@@ -3,7 +3,7 @@
  * stay inside this list so they can run in the in-app Play viewport.
  *
  * Keep this in sync with the runtime in the Frontend repository
- * (src/runtime/robloxRuntime.ts). Adding an entry here without implementing it
+ * (robloxRuntime module in the Frontend repository, runtime folder). Adding an entry here without implementing it
  * in the runtime makes generated games fail at runtime.
  */
 export const SUPPORTED_RUNTIME_API = {

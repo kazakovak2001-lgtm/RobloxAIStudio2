@@ -1186,6 +1186,7 @@
 │   │   │       ├── fileCollector.ts
 │   │   │       ├── index.ts
 │   │   │       ├── processRunner.ts
+│   │   │       ├── supportedRuntimeApi.ts
 │   │   │       ├── taskManager.ts
 │   │   │       ├── taskStore.ts
 │   │   │       └── workspaceDirectory.ts
