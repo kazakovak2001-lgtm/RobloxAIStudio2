@@ -481,3 +481,16 @@ describe("specification from Define", () => {
     assert.equal(spec.title, "Crystal Collector");
   });
 });
+
+describe("generator runtime API constraint", () => {
+  it("tells Claude Code which Roblox API the Play runtime supports", async () => {
+    const { supportedRuntimeApiPrompt, SUPPORTED_RUNTIME_API } =
+      await import("../supportedRuntimeApi.ts");
+    const prompt = supportedRuntimeApiPrompt();
+    assert.match(prompt, /Use only the Roblox API listed here/);
+    for (const name of SUPPORTED_RUNTIME_API.classes) {
+      assert.ok(prompt.includes(name), `prompt lists ${name}`);
+    }
+    assert.match(prompt, /task\.wait, RemoteEvent/);
+  });
+});

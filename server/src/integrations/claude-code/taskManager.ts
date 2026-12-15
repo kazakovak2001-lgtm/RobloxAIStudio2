@@ -1,4 +1,5 @@
 import { createWriteStream, type WriteStream } from "node:fs";
+import { supportedRuntimeApiPrompt } from "./supportedRuntimeApi";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -638,6 +639,7 @@ function buildPrompt(input: StartClaudeCodeTaskInput): string {
     "A field set to null was not stated by the user. Do not treat it as a requirement: choose a sensible value yourself and record that choice under a Design decisions heading in README.md.",
     "Write only inside this directory. Do not read or write files outside it.",
     "Do not write anything inside the .generation directory.",
+    supportedRuntimeApiPrompt(),
     "When finished, reply with a short summary of the files you created or changed and any blockers.",
   ];
   if (input.mode === "create") {
