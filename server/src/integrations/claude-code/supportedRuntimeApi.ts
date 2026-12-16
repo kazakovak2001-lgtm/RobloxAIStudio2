@@ -42,5 +42,6 @@ export function supportedRuntimeApiPrompt(): string {
       .join("; ")}.`,
     "Game:GetService, task.wait, RemoteEvent, CollectionService, Humanoid, Touched events and GUI classes are not supported yet. If a feature needs one of them, say so under Blockers in README.md and implement the closest supported behaviour.",
     "Luau syntax: optional type marks go after the type, never on the key. Write a table type as {[Player]: PlayerState?}, not {[Player]?: PlayerState}. Do not use a '?' before ':' in a table field.",
+    "Roblox has no Humanoid:Kill() method. To kill a character set humanoid.Health = 0. Call only methods that exist in the Roblox API.",
   ].join("\n");
 }
